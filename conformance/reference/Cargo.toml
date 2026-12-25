@@ -1,0 +1,12 @@
+# The Rust crate this library follows, asked the questions conformance/judge.py writes. The crate
+# is Apache-2.0 at this version (upstream.json); a new one is read again before it is pinned.
+[package]
+name = "reference"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+safetensors = "=0.8.0"
+
+[workspace]

@@ -1,0 +1,83 @@
+-- | How many bytes a shape takes, and whether tensors lie end to end over the data: the two rules
+-- that keep every tensor inside the file and no two over the same bytes.
+--
+-- Sizes are multiplied as `Nat`, which has no upper end, and compared with 2^63 - 1 after every
+-- dimension, so a product never wraps round to a small number. The Rust crate counts dimension by
+-- dimension too, up to 2^64 - 1. So [2^40, 2^40, 0] is refused though its size is 0: the strides
+-- a reader works out from it would overflow.
+
+import data/core
+import data/nat as nat
+import data/string (String)
+import data/string as string
+import safetensors/dtype (Dtype)
+import safetensors/dtype as dtype
+import safetensors/error (BadOffsets, DataNotCovered, Error, PartByte, SizeMismatch, SizeOverflow)
+import safetensors/scan (nat-of)
+import safetensors/sort (sort)
+
+export Entry (..), Size (..), size-of, elements, in-order, tiles, repeated-name
+
+-- | One tensor of a file: its name, element type and shape, and where its bytes start and end,
+-- counted from the start of the data. An empty shape is a single element. Elements are in row-major
+-- order, little-endian.
+data Entry = { tname: String, tdtype: Dtype, tshape: List I64, tfrom: I64, tto: I64 }
+
+data Size
+  | Takes I64
+  | Overflows
+  -- | Elements of less than a byte that end inside one.
+  | Partial
+
+-- | The number of elements of a shape times `acc`, or None once it passes 2^63 - 1.
+elements: List I64 -> Nat -> Option Nat
+elements shape acc = case shape of
+  Nil -> Some acc
+  Cons d rest ->
+    if d < 0 then None
+      else
+        let p = nat/mul acc (nat-of d) in
+        if p <= 9223372036854775807 then elements rest p else None
+
+-- | The bytes a tensor of this type and shape takes.
+size-of: Dtype -> List I64 -> Size
+size-of t shape = case elements shape 1 of
+  None -> Overflows
+  Some n ->
+    let all = nat/mul n (nat-of (dtype/bits t)) in
+    if all <= 9223372036854775807 then
+        (if nat/rem all 8 == 0 then
+             (let whole = nat/div all 8 in
+              if whole <= 9223372036854775807 then Takes (nat/to-i64 whole) else Overflows)
+           else Partial)
+      else Overflows
+
+-- | The tensors by where their data starts, then ends.
+in-order: List Entry -> List Entry
+in-order ts = sort earlier ts
+
+earlier: Entry -> Entry -> Bool
+earlier a b = a.tfrom < b.tfrom || (a.tfrom == b.tfrom && a.tto < b.tto)
+
+-- | Whether the tensors, in order, cover `at` up to `end` with no hole and no overlap, each
+-- spanning just the bytes it takes.
+tiles: List Entry -> I64 -> I64 -> Result Error Unit
+tiles ts at end = case ts of
+  Nil -> if at == end then Ok () else Err DataNotCovered
+  Cons t rest ->
+    if not (t.tfrom == at) || t.tto < at then Err (BadOffsets t.tname)
+      else case size-of t.tdtype t.tshape of
+        Overflows -> Err (SizeOverflow t.tname)
+        Partial -> Err (PartByte t.tname)
+        Takes n -> if n == wrapping-sub-i64 t.tto at then tiles rest t.tto end else Err (SizeMismatch t.tname)
+
+-- | A name that occurs twice, if there is one.
+repeated-name: List String -> Option String
+repeated-name names = twice (sort (\a b -> string/compare a b < 0) names)
+
+twice: List String -> Option String
+twice names = case names of
+  Nil -> None
+  Cons a rest -> case rest of
+    Nil -> None
+    Cons b _ -> if string/compare a b == 0 then Some a else twice rest

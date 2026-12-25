@@ -1,0 +1,82 @@
+-- | What the writer writes: the Rust crate's byte-exact tests, its refusals, and files read back.
+
+import data/bytes as bytes
+import data/core
+import data/string (String)
+import data/string as string
+import safetensors/dtype (BOOL, Dtype, F32-T, F4, F64-T, I8-T, U8-T)
+import safetensors/error (error-code)
+import safetensors/layout (Entry)
+import safetensors/read (File, aligned, find, open, tensor-bytes)
+import safetensors/scan (load-le64, nat-of, store-u8)
+import safetensors/write (Given, write)
+import tests/check (Outcome, expect-text, expect-true, outcome)
+import tests/read (shown)
+
+export write-tests
+
+-- | `n` bytes counting up from `c`.
+counting: I64 -> I64 -> Bytes
+counting n c =
+  let b = bytes/new (nat-of n) in
+  let _ = count b 0 n c in
+  b
+
+#[decreases(n - i)]
+count: Bytes -> I64 -> I64 -> I64 -> Unit
+count b i n c = if i < n then (let _ = store-u8 b i (wrapping-add-i64 c i) in count b (wrapping-add-i64 i 1) n c) else ()
+
+given: String -> Dtype -> List I64 -> Bytes -> Given
+given s t shape held = Given { gname = s, gdtype = t, gshape = shape, gdata = held }
+
+-- | The header written, its length before it, or the refusal's code.
+head: List Given -> List (String, String) -> String
+head gs notes = case write gs notes of
+  Err e -> string/concat "refused " (string/from-i64 (error-code e))
+  Ok b ->
+    let n = load-le64 b 0 in
+    case string/from-bytes-range b 8 (nat-of (wrapping-add-i64 8 n)) of
+      None -> "not text"
+      Some s -> string/concat-all [string/from-i64 n, " ", s]
+
+-- | What reading back what was written shows.
+back: List Given -> List (String, String) -> String
+back gs notes = case write gs notes of
+  Err e -> string/concat "refused " (string/from-i64 (error-code e))
+  Ok b -> shown b
+
+same-data: Unit -> Bool
+same-data _ = case write [given "a" U8-T [3] (counting 3 1), given "b" F32-T [2] (counting 8 50)] Nil of
+  Err _ -> False
+  Ok b -> case open b of
+    Err _ -> False
+    Ok f -> case find f "a" of
+      None -> False
+      Some a -> case find f "b" of
+        None -> False
+        Some c -> bytes/content-eq (tensor-bytes b f a) (counting 3 1)
+          && bytes/content-eq (tensor-bytes b f c) (counting 8 50) && aligned f c
+
+write-tests: Unit -> List Outcome
+write-tests _ = [
+  outcome "test_serialization" [expect-text "attn.0" (head [given "attn.0" F32-T [1, 2, 3] (counting 24 0)] Nil)
+    "64 {\"attn.0\":{\"dtype\":\"F32\",\"shape\":[1,2,3],\"data_offsets\":[0,24]}}"],
+  outcome "test_serialization_fp4" [expect-text "attn.0" (head [given "attn.0" F4 [1, 2] (counting 1 0)] Nil)
+    "64 {\"attn.0\":{\"dtype\":\"F4\",\"shape\":[1,2],\"data_offsets\":[0,1]}}    "],
+  outcome "test_serialization_fp4_misaligned" [expect-text "[1,3]" (head [given "a" F4 [1, 3] (counting 2 0)] Nil) "refused 13"],
+  outcome "test_serialization_fp4_invalid" [expect-text "[1,2]" (head [given "a" F4 [1, 2] (counting 2 0)] Nil) "refused 14"],
+  outcome "test_serialization_forced_alignement" [expect-text "attn0" (head [given "attn0" F32-T [1, 1, 2, 3] (counting 24 0)] Nil)
+    "72 {\"attn0\":{\"dtype\":\"F32\",\"shape\":[1,1,2,3],\"data_offsets\":[0,24]}}       "],
+  outcome "test_empty" [expect-text "no tensors" (head Nil Nil) "8 {}      ",
+    expect-text "a note" (head Nil [("framework", "pt")]) "40 {\"__metadata__\":{\"framework\":\"pt\"}}     "],
+  outcome "the widest elements first, then by name" [expect-text "b a c"
+    (back [given "b" U8-T [1] (counting 1 0), given "a" U8-T [1] (counting 1 0), given "c" F64-T [] (counting 8 0)] Nil)
+    "ok 0; c F64 [] 0 8; a U8 [1] 8 9; b U8 [1] 9 10"],
+  outcome "a name that needs escapes" [expect-text "quote, newline, 0x01"
+    (head [given "q\"\n\u{1}é" BOOL [0] (bytes/new 0)] Nil)
+    "72 {\"q\\\"\\n\\u0001é\":{\"dtype\":\"BOOL\",\"shape\":[0],\"data_offsets\":[0,0]}}     "],
+  outcome "refusals" [expect-text "one name twice" (head [given "a" U8-T [0] (bytes/new 0), given "a" I8-T [0] (bytes/new 0)] Nil) "refused 11",
+    expect-text "a note twice" (head Nil [("k", ""), ("k", "")]) "refused 11",
+    expect-text "the notes' own name" (head [given "__metadata__" U8-T [0] (bytes/new 0)] Nil) "refused 17",
+    expect-text "a shape that wraps" (head [given "a" U8-T [4294967296, 4294967296, 16] (counting 16 0)] Nil) "refused 12"],
+  outcome "each tensor's bytes come back" [expect-true "a and b" (same-data ())]]

@@ -1,0 +1,36 @@
+{
+ "upstreams": {
+  "safetensors": {
+   "repo": "https://github.com/safetensors/safetensors.git",
+   "tag": "v0.8.0",
+   "commit": "a406ca3e7a90598be0cd05a50069cb9bf5ef6ba6",
+   "licence": "Apache-2.0",
+   "licence_file": "LICENSE",
+   "roles": ["ported-from", "reference", "format-spec"],
+   "stable": "^v(\\d+)\\.(\\d+)\\.(\\d+)$",
+   "note": "the format is described in its README.md, \"Format\", and docs/safetensors.schema.json",
+   "modules": {
+    "safetensors/dtype.cinch": ["safetensors/src/tensor.rs"],
+    "safetensors/header.cinch": ["safetensors/src/tensor.rs"],
+    "safetensors/layout.cinch": ["safetensors/src/tensor.rs"],
+    "safetensors/read.cinch": ["safetensors/src/tensor.rs"],
+    "safetensors/write.cinch": ["safetensors/src/tensor.rs"],
+    "tests/read.cinch": ["safetensors/src/tensor.rs"],
+    "tests/write.cinch": ["safetensors/src/tensor.rs"]
+   }
+  },
+  "safetensors-cpp": {
+   "repo": "https://github.com/syoyo/safetensors-cpp.git",
+   "tag": null,
+   "commit": "af90b6c3006cdcecf8b7d7254f5f32d301728acc",
+   "licence": "MIT",
+   "licence_file": "LICENSE",
+   "roles": ["conformance-suite"],
+   "branch": "main",
+   "note": "a reader written apart from the crate, run beside this library on the same files; it has no releases",
+   "reads": {
+    "safetensors.hh": "conformance/other.cc is built with it"
+   }
+  }
+ }
+}

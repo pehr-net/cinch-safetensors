@@ -1,0 +1,40 @@
+-- | A stable merge sort in constant stack, which ends on every list by a measure the checker
+-- proves; the standard library's `list/sort-by` calls itself for each element it merges, so a
+-- long list takes as much stack, and is declared `#[diverges]`.
+
+import data/core
+
+export sort
+
+-- | `xs` in order: `before a b` says that `a` must come before `b`. Elements neither of which
+-- must come first keep their order. Up to 2^40 elements.
+sort: forall a. (a -> a -> Bool) -> List a -> List a
+sort before xs = case run before 40 xs of
+  (sorted, _) -> sorted
+
+-- | The first 2^k elements in order, and the rest.
+#[decreases(k)]
+run: forall a. (a -> a -> Bool) -> (k: Nat) -> List a -> (List a, List a)
+run before k xs = case xs of
+  Nil -> (Nil, Nil)
+  Cons x rest ->
+    if k == 0 then (Cons x Nil, rest)
+      else case run before (k - 1) xs of
+        (left, more) -> case more of
+          Nil -> (left, Nil)
+          Cons _ _ -> case run before (k - 1) more of
+            (right, others) -> (merge before left right Nil, others)
+
+-- | `xs` and `ys` merged onto `acc`, which is newest first.
+merge: forall a. (a -> a -> Bool) -> List a -> List a -> List a -> List a
+merge before xs ys acc = case xs of
+  Nil -> onto ys acc
+  Cons x xr -> case ys of
+    Nil -> onto xs acc
+    Cons y yr -> if before y x then merge before xs yr (Cons y acc) else merge before xr ys (Cons x acc)
+
+-- | `acc` turned round, with `xs` after it.
+onto: forall a. List a -> List a -> List a
+onto xs acc = case acc of
+  Nil -> xs
+  Cons a rest -> onto (Cons a xs) rest

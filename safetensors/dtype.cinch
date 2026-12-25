@@ -1,0 +1,82 @@
+-- | The element types a header may name, how many bits an element of each takes, and the order
+-- the writer lays tensors out in. The names and the order are the Rust crate's (`enum Dtype` in
+-- safetensors/src/tensor.rs), smallest alignment first.
+
+import data/core (Cons, List, Nil, None, Option, Some)
+import data/string (String)
+
+export Dtype (..), bits, rank, name, by-name
+
+data Dtype
+  | BOOL
+  | F4
+  | F6-E2M3
+  | F6-E3M2
+  | U8-T
+  | I8-T
+  | F8-E5M2
+  | F8-E4M3
+  | F8-E8M0
+  | F8-E4M3FNUZ
+  | F8-E5M2FNUZ
+  | I16-T
+  | U16-T
+  | F16
+  | BF16
+  | I32-T
+  | U32-T
+  | F32-T
+  | C64
+  | F64-T
+  | I64-T
+  | U64-T
+
+-- | A type's name in a header, its bits an element, and its place in the writer's order.
+data Row = { rtype: Dtype, rname: String, rbits: I64, rrank: I64 }
+
+row: Dtype -> Row
+row t = case t of
+  BOOL -> Row { rtype = t, rname = "BOOL", rbits = 8, rrank = 0 }
+  F4 -> Row { rtype = t, rname = "F4", rbits = 4, rrank = 1 }
+  F6-E2M3 -> Row { rtype = t, rname = "F6_E2M3", rbits = 6, rrank = 2 }
+  F6-E3M2 -> Row { rtype = t, rname = "F6_E3M2", rbits = 6, rrank = 3 }
+  U8-T -> Row { rtype = t, rname = "U8", rbits = 8, rrank = 4 }
+  I8-T -> Row { rtype = t, rname = "I8", rbits = 8, rrank = 5 }
+  F8-E5M2 -> Row { rtype = t, rname = "F8_E5M2", rbits = 8, rrank = 6 }
+  F8-E4M3 -> Row { rtype = t, rname = "F8_E4M3", rbits = 8, rrank = 7 }
+  F8-E8M0 -> Row { rtype = t, rname = "F8_E8M0", rbits = 8, rrank = 8 }
+  F8-E4M3FNUZ -> Row { rtype = t, rname = "F8_E4M3FNUZ", rbits = 8, rrank = 9 }
+  F8-E5M2FNUZ -> Row { rtype = t, rname = "F8_E5M2FNUZ", rbits = 8, rrank = 10 }
+  I16-T -> Row { rtype = t, rname = "I16", rbits = 16, rrank = 11 }
+  U16-T -> Row { rtype = t, rname = "U16", rbits = 16, rrank = 12 }
+  F16 -> Row { rtype = t, rname = "F16", rbits = 16, rrank = 13 }
+  BF16 -> Row { rtype = t, rname = "BF16", rbits = 16, rrank = 14 }
+  I32-T -> Row { rtype = t, rname = "I32", rbits = 32, rrank = 15 }
+  U32-T -> Row { rtype = t, rname = "U32", rbits = 32, rrank = 16 }
+  F32-T -> Row { rtype = t, rname = "F32", rbits = 32, rrank = 17 }
+  C64 -> Row { rtype = t, rname = "C64", rbits = 64, rrank = 18 }
+  F64-T -> Row { rtype = t, rname = "F64", rbits = 64, rrank = 19 }
+  I64-T -> Row { rtype = t, rname = "I64", rbits = 64, rrank = 20 }
+  U64-T -> Row { rtype = t, rname = "U64", rbits = 64, rrank = 21 }
+
+bits: Dtype -> I64
+bits t = (row t).rbits
+
+rank: Dtype -> I64
+rank t = (row t).rrank
+
+name: Dtype -> String
+name t = (row t).rname
+
+every: List Dtype
+every = [BOOL, F4, F6-E2M3, F6-E3M2, U8-T, I8-T, F8-E5M2, F8-E4M3, F8-E8M0, F8-E4M3FNUZ, F8-E5M2FNUZ,
+  I16-T, U16-T, F16, BF16, I32-T, U32-T, F32-T, C64, F64-T, I64-T, U64-T]
+
+-- | The type a header names; names are matched exactly, capitals included.
+by-name: String -> Option Dtype
+by-name s = find s every
+
+find: String -> List Dtype -> Option Dtype
+find s ts = case ts of
+  Nil -> None
+  Cons t rest -> if name t == s then Some t else find s rest

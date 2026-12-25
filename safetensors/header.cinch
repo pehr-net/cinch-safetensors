@@ -1,0 +1,242 @@
+-- | A header's JSON, read into the tensors and notes it lists. Its shape is fixed:
+--
+--   {"__metadata__": {"KEY": "TEXT", ...},
+--    "NAME": {"dtype": "F32", "shape": [2, 3], "data_offsets": [0, 24]}, ...}
+--
+-- Members come in any order, with white space between tokens. Whatever else JSON could hold there
+-- is refused: another member, one given twice, a number that is not whole. What the offsets and
+-- shapes mean together is safetensors/layout's.
+--
+-- Nothing is kept for a length the header states: each name, note and dimension kept has its own
+-- bytes in the header.
+
+import data/bytes as bytes
+import data/core
+import data/string (String)
+import data/string as string
+import safetensors/dtype (Dtype)
+import safetensors/dtype as dtype
+import safetensors/error (BadHeader, Error, MissingField, NotUtf8, NumberTooLarge, RepeatedField, UnknownDtype, UnknownField)
+import safetensors/json (NotWhole, TooLarge, Whole, number, skip-space, string-end, text-of)
+import safetensors/layout (Entry)
+import safetensors/scan (byte-in, utf8-ok)
+
+export Header (..), read-header
+
+-- | What a header lists: its notes, if it has any, and its tensors, both in the header's order
+-- newest first.
+data Header = { hnotes: Option (List (String, String)), htensors: List Entry }
+
+-- | A value read, and the position after it.
+data Read a = Read a I64
+
+-- | The header held by the whole of `b`.
+read-header: Bytes -> Result Error Header
+read-header b =
+  let n = bytes/len-i64 b in
+  if not (utf8-ok b 0 n) then Err NotUtf8
+    else
+      let i = skip-space b n 0 in
+      if not (byte-in b n i == 123) then Err (BadHeader i)
+        else case members b n i (Header { hnotes = None, htensors = Nil }) of
+          Err e -> Err e
+          Ok (Read h j) ->
+            let k = skip-space b n j in
+            if k == n then Ok h else Err (BadHeader k)
+
+-- | What stands between two members of an object or two items of an array: another one from this
+-- position, the end with this position after it, or neither.
+data Between
+  | More I64
+  | Done I64
+  | Broken I64
+
+-- | Past the `{`, `[` or `,` at `i`; `close` is the byte that ends the object or array.
+after: Bytes -> I64 -> I64 -> I64 -> Between
+after b n close i =
+  let p = skip-space b n i in
+  let c = byte-in b n p in
+  if c == close then Done (wrapping-add-i64 p 1)
+    else if c == 44 then More (wrapping-add-i64 p 1)
+    else Broken p
+
+-- | A member's name, and where its value starts.
+key: Bytes -> I64 -> I64 -> Result Error (Read String)
+key b n i = case text b n i of
+  Err e -> Err e
+  Ok (Read s j) ->
+    let p = skip-space b n j in
+    if byte-in b n p == 58 then Ok (Read s (skip-space b n (wrapping-add-i64 p 1))) else Err (BadHeader p)
+
+-- | The string at `i`, white space before it allowed.
+text: Bytes -> I64 -> I64 -> Result Error (Read String)
+text b n i =
+  let p = skip-space b n i in
+  if not (byte-in b n p == 34) then Err (BadHeader p)
+    else
+      let from = wrapping-add-i64 p 1 in
+      let to = string-end b n from in
+      if to < 0 then Err (BadHeader (wrapping-sub-i64 -1 to))
+        else case string/from-bytes (text-of b from to) of
+          None -> Err NotUtf8
+          Some s -> Ok (Read s (wrapping-add-i64 to 1))
+
+-- | Whether the object or array opened at `i` is empty: the position after its end, or -1.
+empty: Bytes -> I64 -> I64 -> I64 -> I64
+empty b n close i =
+  let p = skip-space b n (wrapping-add-i64 i 1) in
+  if byte-in b n p == close then wrapping-add-i64 p 1 else -1
+
+-- | The whole header from its `{` at `i`.
+members: Bytes -> I64 -> I64 -> Header -> Result Error (Read Header)
+members b n i h =
+  let e = empty b n 125 i in
+  if 0 <= e then Ok (Read h e) else member b n (wrapping-add-i64 i 1) h
+
+#[decreases(n - i)]
+member: Bytes -> I64 -> I64 -> Header -> Result Error (Read Header)
+member b n i h =
+  if i < n then
+      (case key b n i of
+        Err e -> Err e
+        Ok (Read s v) -> case value b n v s h of
+          Err e -> Err e
+          Ok (Read g j) -> case after b n 125 j of
+            Done p -> Ok (Read g p)
+            Broken p -> Err (BadHeader p)
+            More p -> if i < p && p <= n then member b n p g else Err (BadHeader p))
+    else Err (BadHeader i)
+
+-- | The value at `v` of the member `s`, added to `h`.
+value: Bytes -> I64 -> I64 -> String -> Header -> Result Error (Read Header)
+value b n v s h =
+  if not (byte-in b n v == 123) then Err (BadHeader v)
+    else if s == "__metadata__" then
+      (case h.hnotes of
+        Some _ -> Err (RepeatedField v)
+        None -> case notes b n v of
+          Err e -> Err e
+          Ok (Read ns j) -> Ok (Read (Header { hnotes = Some ns, htensors = h.htensors }) j))
+    else case parts b n v of
+      Err e -> Err e
+      Ok (Read p j) -> case p.pdtype of
+        None -> Err (MissingField j)
+        Some t -> case p.pshape of
+          None -> Err (MissingField j)
+          Some shape -> case p.poffsets of
+            None -> Err (MissingField j)
+            Some (from, to) ->
+              let one = Entry { tname = s, tdtype = t, tshape = shape, tfrom = from, tto = to } in
+              Ok (Read (Header { hnotes = h.hnotes, htensors = Cons one h.htensors }) j)
+
+-- Notes ---------------------------------------------------------------------------
+
+notes: Bytes -> I64 -> I64 -> Result Error (Read (List (String, String)))
+notes b n i =
+  let e = empty b n 125 i in
+  if 0 <= e then Ok (Read Nil e) else note b n (wrapping-add-i64 i 1) Nil
+
+#[decreases(n - i)]
+note: Bytes -> I64 -> I64 -> List (String, String) -> Result Error (Read (List (String, String)))
+note b n i acc =
+  if i < n then
+      (case key b n i of
+        Err e -> Err e
+        Ok (Read s v) -> case text b n v of
+          Err e -> Err e
+          Ok (Read t j) ->
+            let got = Cons (s, t) acc in
+            case after b n 125 j of
+              Done p -> Ok (Read got p)
+              Broken p -> Err (BadHeader p)
+              More p -> if i < p && p <= n then note b n p got else Err (BadHeader p))
+    else Err (BadHeader i)
+
+-- One tensor ----------------------------------------------------------------------
+
+data Parts = { pdtype: Option Dtype, pshape: Option (List I64), poffsets: Option (I64, I64) }
+
+parts: Bytes -> I64 -> I64 -> Result Error (Read Parts)
+parts b n i =
+  let none = Parts { pdtype = None, pshape = None, poffsets = None } in
+  let e = empty b n 125 i in
+  if 0 <= e then Ok (Read none e) else part b n (wrapping-add-i64 i 1) none
+
+#[decreases(n - i)]
+part: Bytes -> I64 -> I64 -> Parts -> Result Error (Read Parts)
+part b n i ps =
+  if i < n then
+      (case key b n i of
+        Err e -> Err e
+        Ok (Read s v) -> case field b n i v s ps of
+          Err e -> Err e
+          Ok (Read q j) -> case after b n 125 j of
+            Done p -> Ok (Read q p)
+            Broken p -> Err (BadHeader p)
+            More p -> if i < p && p <= n then part b n p q else Err (BadHeader p))
+    else Err (BadHeader i)
+
+-- | The member `s` of a tensor, its name at `i` and its value at `v`.
+field: Bytes -> I64 -> I64 -> I64 -> String -> Parts -> Result Error (Read Parts)
+field b n i v s ps =
+  if s == "dtype" then
+      (case ps.pdtype of
+        Some _ -> Err (RepeatedField i)
+        None -> case text b n v of
+          Err e -> Err e
+          Ok (Read t j) -> case dtype/by-name t of
+            None -> Err (UnknownDtype v)
+            Some d -> Ok (Read (Parts { pdtype = Some d, pshape = ps.pshape, poffsets = ps.poffsets }) j))
+    else if s == "shape" then
+      (case ps.pshape of
+        Some _ -> Err (RepeatedField i)
+        None -> case numbers b n v of
+          Err e -> Err e
+          Ok (Read ds j) -> Ok (Read (Parts { pdtype = ps.pdtype, pshape = Some ds, poffsets = ps.poffsets }) j))
+    else if s == "data_offsets" then
+      (case ps.poffsets of
+        Some _ -> Err (RepeatedField i)
+        None -> case numbers b n v of
+          Err e -> Err e
+          Ok (Read ds j) -> case two ds of
+            None -> Err (BadHeader v)
+            Some o -> Ok (Read (Parts { pdtype = ps.pdtype, pshape = ps.pshape, poffsets = Some o }) j))
+    else Err (UnknownField i)
+
+two: List I64 -> Option (I64, I64)
+two ds = case ds of
+  Nil -> None
+  Cons a more -> case more of
+    Nil -> None
+    Cons z rest -> case rest of
+      Nil -> Some (a, z)
+      Cons _ _ -> None
+
+-- | The array of whole numbers at `i`.
+numbers: Bytes -> I64 -> I64 -> Result Error (Read (List I64))
+numbers b n i =
+  if not (byte-in b n i == 91) then Err (BadHeader i)
+    else
+      let e = empty b n 93 i in
+      if 0 <= e then Ok (Read Nil e) else item b n (wrapping-add-i64 i 1) Nil
+
+#[decreases(n - i)]
+item: Bytes -> I64 -> I64 -> List I64 -> Result Error (Read (List I64))
+item b n i acc =
+  if i < n then
+      (let at = skip-space b n i in
+       case number b n at of
+         NotWhole -> Err (BadHeader at)
+         TooLarge -> Err (NumberTooLarge at)
+         Whole v j ->
+           let got = Cons v acc in
+           case after b n 93 j of
+             Done p -> Ok (Read (turned got Nil) p)
+             Broken p -> Err (BadHeader p)
+             More p -> if i < p && p <= n then item b n p got else Err (BadHeader p))
+    else Err (BadHeader i)
+
+turned: List I64 -> List I64 -> List I64
+turned xs acc = case xs of
+  Nil -> acc
+  Cons x rest -> turned rest (Cons x acc)

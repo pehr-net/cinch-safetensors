@@ -1,0 +1,138 @@
+-- | Writing a safetensors file, byte for byte as the Rust crate's `serialize` writes it: the
+-- tensors of the widest element types first, then by name; the header without spaces between its
+-- tokens; and spaces after it up to a multiple of 8, so the data starts at one. Notes are written
+-- in the order given; the crate keeps them in a hash map, whose order changes from run to run.
+
+import data/bytes as bytes
+import data/core
+import data/list as list
+import data/string (String)
+import data/string as string
+import safetensors/dtype (Dtype)
+import safetensors/dtype as dtype
+import safetensors/error (DuplicateName, Error, HeaderTooLarge, PartByte, ReservedName, SizeMismatch, SizeOverflow)
+import safetensors/json (store-text, text-size)
+import safetensors/layout (Overflows, Partial, Takes, repeated-name, size-of)
+import safetensors/scan (copy-bytes, nat-of, store-le64, store-u8)
+import safetensors/sort (sort)
+
+export Given (..), write
+
+-- | A tensor to write: its bytes are its elements in row-major order, little-endian.
+data Given = { gname: String, gdtype: Dtype, gshape: List I64, gdata: Bytes }
+
+-- | The file that holds these tensors and notes, or why there is none: a name or a note's key
+-- given twice, a tensor named `__metadata__`, a shape its bytes do not fit, or a header past
+-- 100,000,000 bytes.
+write: List Given -> List (String, String) -> Result Error Bytes
+write given notes =
+  let gs = sort first given in
+  case repeated-name (given-names gs Nil) of
+    Some s -> Err (DuplicateName s)
+    None -> case repeated-name (note-names notes Nil) of
+      Some s -> Err (DuplicateName s)
+      None -> case entries gs 0 Nil of
+        Err e -> Err e
+        Ok (es, total) ->
+          let all = (case notes of
+            Nil -> es
+            Cons _ _ -> Cons (notes-entry notes) es) in
+          let head = string/to-bytes (string/concat-all ["{", joined all, "}"]) in
+          let n = bytes/len-i64 head in
+          let padded = bit-and-i64 (wrapping-add-i64 n 7) -8 in
+          if 100000000 < padded then Err HeaderTooLarge
+            else
+              let start = wrapping-add-i64 8 padded in
+              let out = bytes/new (nat-of (wrapping-add-i64 start total)) in
+              let _ = store-le64 out 0 padded in
+              let _ = copy-bytes out 8 head 0 n in
+              let _ = spaces out (wrapping-add-i64 8 n) start in
+              let _ = put-all out start gs in
+              Ok out
+
+first: Given -> Given -> Bool
+first a b =
+  let x = dtype/rank a.gdtype in
+  let y = dtype/rank b.gdtype in
+  y < x || (x == y && string/compare a.gname b.gname < 0)
+
+given-names: List Given -> List String -> List String
+given-names gs acc = case gs of
+  Nil -> acc
+  Cons g rest -> given-names rest (Cons g.gname acc)
+
+note-names: List (String, String) -> List String -> List String
+note-names ns acc = case ns of
+  Nil -> acc
+  Cons (k, _) rest -> note-names rest (Cons k acc)
+
+-- | Each tensor's member of the header, in order, and the length of all their data.
+entries: List Given -> I64 -> List String -> Result Error (List String, I64)
+entries gs at acc = case gs of
+  Nil -> Ok (list/reverse acc, at)
+  Cons g rest ->
+    if g.gname == "__metadata__" then Err ReservedName
+      else case size-of g.gdtype g.gshape of
+        Overflows -> Err (SizeOverflow g.gname)
+        Partial -> Err (PartByte g.gname)
+        Takes n ->
+          if not (n == bytes/len-i64 g.gdata) then Err (SizeMismatch g.gname)
+            else
+              let end = wrapping-add-i64 at n in
+              entries rest end (Cons (entry g at end) acc)
+
+entry: Given -> I64 -> I64 -> String
+entry g at end = string/concat-all [quoted g.gname, ":{\"dtype\":\"", dtype/name g.gdtype, "\",\"shape\":[",
+  joined (numerals g.gshape Nil), "],\"data_offsets\":[", string/from-i64 at, ",", string/from-i64 end, "]}"]
+
+numerals: List I64 -> List String -> List String
+numerals ds acc = case ds of
+  Nil -> list/reverse acc
+  Cons d rest -> numerals rest (Cons (string/from-i64 d) acc)
+
+notes-entry: List (String, String) -> String
+notes-entry ns = string/concat-all ["\"__metadata__\":{", joined (note-entries ns Nil), "}"]
+
+note-entries: List (String, String) -> List String -> List String
+note-entries ns acc = case ns of
+  Nil -> list/reverse acc
+  Cons (k, v) rest -> note-entries rest (Cons (string/concat-all [quoted k, ":", quoted v]) acc)
+
+-- | The texts with a comma between each two.
+joined: List String -> String
+joined ss = case ss of
+  Nil -> ""
+  Cons s rest -> string/concat-all (Cons s (list/reverse (with-commas rest Nil)))
+
+with-commas: List String -> List String -> List String
+with-commas ss acc = case ss of
+  Nil -> acc
+  Cons s rest -> with-commas rest (Cons s (Cons "," acc))
+
+-- | `s` as a JSON string, quotes included.
+quoted: String -> String
+quoted s =
+  let b = string/to-bytes s in
+  let n = text-size b in
+  if n == bytes/len-i64 b then string/concat-all ["\"", s, "\""]
+    else
+      let out = bytes/new (nat-of (wrapping-add-i64 n 2)) in
+      let _ = store-u8 out 0 34 in
+      let end = store-text out 1 b in
+      let _ = store-u8 out end 34 in
+      case string/from-bytes out of
+        Some t -> t
+        None -> "\"\""
+
+#[decreases(to - i)]
+spaces: Bytes -> I64 -> I64 -> Unit
+spaces out i to =
+  if i < to then (let _ = store-u8 out i 32 in spaces out (wrapping-add-i64 i 1) to) else ()
+
+put-all: Bytes -> I64 -> List Given -> Unit
+put-all out at gs = case gs of
+  Nil -> ()
+  Cons g rest ->
+    let n = bytes/len-i64 g.gdata in
+    let _ = copy-bytes out at g.gdata 0 n in
+    put-all out (wrapping-add-i64 at n) rest

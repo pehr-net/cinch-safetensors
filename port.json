@@ -1,0 +1,74 @@
+{
+ "port": "cinch-safetensors",
+ "ship": [
+  "port.json",
+  "upstream.json",
+  "main.cinch",
+  "testee.cinch",
+  "steps",
+  "safetensors",
+  "tests",
+  "conformance/judge.py",
+  "conformance/other.cc",
+  "conformance/reference/Cargo.toml",
+  "conformance/reference/Cargo.lock",
+  "conformance/reference/src",
+  "LICENSE"
+ ],
+ "sources": {
+  "cinch-ports": {
+   "ship": [
+    "portlib"
+   ]
+  },
+  "cinch-bindings": {
+   "ship": [
+    "project"
+   ]
+  }
+ },
+ "steps": {
+  "fetch": {
+   "help": "the upstreams at their pins, and the Rust crate; runs none of them",
+   "sandbox": "fetch",
+   "script": "steps/fetch.sh"
+  },
+  "test": {
+   "help": "the test suite on the seed compiler (cinch run main.cinch); arguments added, such as --opt-level 2",
+   "sandbox": "build",
+   "script": "steps/test.sh"
+  },
+  "stage3": {
+   "help": "the test suite built by Stage 3 and run; argument: the optimisation level (2)",
+   "sandbox": "build",
+   "script": "steps/stage3.sh"
+  },
+  "conformance": {
+   "help": "this library, the Rust crate, safetensors-cpp and the format's own rules on the same files; the verdict into conformance/verdict.txt",
+   "sandbox": "build",
+   "script": "steps/conformance.sh",
+   "bring_back": [
+    {
+     "from": "verdict.txt",
+     "to": "conformance/",
+     "as": "file"
+    },
+    {
+     "from": "result.json",
+     "to": "conformance/",
+     "as": "file"
+    }
+   ]
+  },
+  "entry": {
+   "help": "an entry file of the tree, given after --, built by Stage 3 and run",
+   "sandbox": "build",
+   "script": "steps/entry.sh"
+  },
+  "cinch": {
+   "help": "any cinch command in the tree, on the seed compiler, given after --",
+   "sandbox": "build",
+   "script": "steps/cinch.sh"
+  }
+ }
+}

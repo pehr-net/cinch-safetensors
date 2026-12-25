@@ -1,0 +1,245 @@
+-- | The JSON a header uses: strings, whole numbers and white space (RFC 8259), read in place.
+--
+-- Cinch's `text/json` reads any JSON by calling itself for each level of nesting, and a header is
+-- a stranger's input of up to 100 MB. A header's shape is fixed and three levels deep, so
+-- safetensors/header reads that shape alone, over the functions here, and nothing here nests.
+--
+-- `n` is where the header ends in `b`. A position that comes back is at most `n`.
+
+import data/bytes as bytes
+import data/core
+import safetensors/scan (byte-at, byte-in, copy-of, nat-of, store-u8)
+
+export skip-space, string-end, text-of, Number (..), number, store-text, text-size
+
+-- | The first position at or after `i` that does not hold white space, or `n`.
+#[decreases(n - i)]
+skip-space: Bytes -> I64 -> I64 -> I64
+skip-space b n i =
+  if i < n then (if is-space (byte-at b i) then skip-space b n (wrapping-add-i64 i 1) else i) else i
+
+is-space: I64 -> Bool
+is-space c = c == 32 || c == 10 || c == 13 || c == 9
+
+-- | Where the string whose first character is at `i` has its closing quote; when it is not a
+-- string JSON allows, -1 less the position of the fault.
+#[decreases(n - i)]
+string-end: Bytes -> I64 -> I64 -> I64
+string-end b n i =
+  if i < n then
+      (let c = byte-at b i in
+       if c == 34 then i
+         else if c < 32 then fault i
+         else if c == 92 then
+             (let j = escape-end b n i in
+              if i < j && j <= n then string-end b n j else fault i)
+         else string-end b n (wrapping-add-i64 i 1))
+    else fault i
+
+fault: I64 -> I64
+fault p = wrapping-sub-i64 -1 p
+
+-- | The position after the escape whose backslash is at `i`, or -1 when it is not one: `\u` takes
+-- four hexadecimal digits, and a surrogate only with its other half after it.
+escape-end: Bytes -> I64 -> I64 -> I64
+escape-end b n i =
+  let c = byte-in b n (wrapping-add-i64 i 1) in
+  if c == 117 then
+      (let u = hex4 b n (wrapping-add-i64 i 2) in
+       if u < 0 || is-low u then -1
+         else if is-high u then
+             (if byte-in b n (wrapping-add-i64 i 6) == 92 && byte-in b n (wrapping-add-i64 i 7) == 117
+                 && is-low (hex4 b n (wrapping-add-i64 i 8)) then wrapping-add-i64 i 12
+               else -1)
+         else wrapping-add-i64 i 6)
+    else if plain-escape c < 0 then -1
+    else wrapping-add-i64 i 2
+
+is-high: I64 -> Bool
+is-high u = 55296 <= u && u <= 56319
+
+is-low: I64 -> Bool
+is-low u = 56320 <= u && u <= 57343
+
+-- | The byte a one-letter escape stands for, or -1.
+plain-escape: I64 -> I64
+plain-escape c =
+  if c == 34 || c == 92 || c == 47 then c
+    else if c == 98 then 8
+    else if c == 102 then 12
+    else if c == 110 then 10
+    else if c == 114 then 13
+    else if c == 116 then 9
+    else -1
+
+-- | The number four hexadecimal digits from `i` make, or -1.
+hex4: Bytes -> I64 -> I64 -> I64
+hex4 b n i =
+  let p = hex (byte-in b n i) in
+  let q = hex (byte-in b n (wrapping-add-i64 i 1)) in
+  let r = hex (byte-in b n (wrapping-add-i64 i 2)) in
+  let s = hex (byte-in b n (wrapping-add-i64 i 3)) in
+  if p < 0 || q < 0 || r < 0 || s < 0 then -1
+    else
+      bit-or-i64 (bit-or-i64 (wrapping-shl-i64 p 12) (wrapping-shl-i64 q 8))
+        (bit-or-i64 (wrapping-shl-i64 r 4) s)
+
+hex: I64 -> I64
+hex c =
+  if 48 <= c && c <= 57 then wrapping-sub-i64 c 48
+    else if 97 <= c && c <= 102 then wrapping-sub-i64 c 87
+    else if 65 <= c && c <= 70 then wrapping-sub-i64 c 55
+    else -1
+
+-- | The text between `from` and its closing quote at `to`, which `string-end` found: a copy, its
+-- escapes undone. An escape is never shorter than what it stands for, so the copy fits in
+-- `to - from` bytes.
+text-of: Bytes -> I64 -> I64 -> Bytes
+text-of b from to =
+  if not (escaped b to from) then copy-of b from to
+    else
+      let room = bytes/new (nat-of (wrapping-sub-i64 to from)) in
+      let n = undo b to from room 0 in
+      copy-of room 0 n
+
+#[decreases(n - i)]
+escaped: Bytes -> I64 -> I64 -> Bool
+escaped b n i =
+  if i < n then (if byte-at b i == 92 then True else escaped b n (wrapping-add-i64 i 1)) else False
+
+-- | Write the text from `i` into `out` at `o`, and say where it ends there.
+#[decreases(n - i)]
+undo: Bytes -> I64 -> I64 -> Bytes -> I64 -> I64
+undo b n i out o =
+  if i < n then
+      (let c = byte-at b i in
+       if c == 92 then
+           (let j = escape-end b n i in
+            if i < j && j <= n then undo b n j out (wrapping-add-i64 o (put-escape b n i out o)) else o)
+         else
+           let _ = store-u8 out o c in
+           undo b n (wrapping-add-i64 i 1) out (wrapping-add-i64 o 1))
+    else o
+
+-- | Write what the escape at `i` stands for, in UTF-8, and say how many bytes that took.
+put-escape: Bytes -> I64 -> I64 -> Bytes -> I64 -> I64
+put-escape b n i out o =
+  let c = byte-in b n (wrapping-add-i64 i 1) in
+  if c == 117 then
+      (let u = hex4 b n (wrapping-add-i64 i 2) in
+       if is-high u then
+           (let v = hex4 b n (wrapping-add-i64 i 8) in
+            put-code out o (wrapping-add-i64 65536
+              (bit-or-i64 (wrapping-shl-i64 (wrapping-sub-i64 u 55296) 10) (wrapping-sub-i64 v 56320))))
+         else put-code out o u)
+    else let _ = store-u8 out o (plain-escape c) in 1
+
+put-code: Bytes -> I64 -> I64 -> I64
+put-code out o u =
+  if u < 128 then let _ = store-u8 out o u in 1
+    else if u < 2048 then
+      let _ = store-u8 out o (bit-or-i64 192 (wrapping-shr-i64 u 6)) in
+      let _ = store-u8 out (wrapping-add-i64 o 1) (low6 u) in
+      2
+    else if u < 65536 then
+      let _ = store-u8 out o (bit-or-i64 224 (wrapping-shr-i64 u 12)) in
+      let _ = store-u8 out (wrapping-add-i64 o 1) (low6 (wrapping-shr-i64 u 6)) in
+      let _ = store-u8 out (wrapping-add-i64 o 2) (low6 u) in
+      3
+    else
+      let _ = store-u8 out o (bit-or-i64 240 (wrapping-shr-i64 u 18)) in
+      let _ = store-u8 out (wrapping-add-i64 o 1) (low6 (wrapping-shr-i64 u 12)) in
+      let _ = store-u8 out (wrapping-add-i64 o 2) (low6 (wrapping-shr-i64 u 6)) in
+      let _ = store-u8 out (wrapping-add-i64 o 3) (low6 u) in
+      4
+
+low6: I64 -> I64
+low6 u = bit-or-i64 128 (bit-and-i64 u 63)
+
+-- Numbers -------------------------------------------------------------------------
+
+data Number
+  -- | The value, and the position after it.
+  | Whole I64 I64
+  | NotWhole
+  -- | Past 2^63 - 1.
+  | TooLarge
+
+-- | The whole number at `i`: digits only, and no 0 before others. JSON's fractions, exponents
+-- and minus signs are not numbers here, `1.0` and `-0` included: a shape and an offset count
+-- things.
+number: Bytes -> I64 -> I64 -> Number
+number b n i =
+  let c = byte-in b n i in
+  let d = byte-in b n (wrapping-add-i64 i 1) in
+  if not (is-digit c) || (c == 48 && is-digit d) then NotWhole else digits b n i 0
+
+is-digit: I64 -> Bool
+is-digit c = 48 <= c && c <= 57
+
+#[decreases(n - i)]
+digits: Bytes -> I64 -> I64 -> I64 -> Number
+digits b n i v =
+  if i < n then
+      (let c = byte-at b i in
+       if is-digit c then
+           (let d = wrapping-sub-i64 c 48 in
+            if v < 922337203685477580 || (v == 922337203685477580 && d <= 7)
+              then digits b n (wrapping-add-i64 i 1) (wrapping-add-i64 (wrapping-mul-i64 v 10) d)
+              else TooLarge)
+         else if c == 46 || c == 101 || c == 69 then NotWhole
+         else Whole v i)
+    else Whole v i
+
+-- Writing -------------------------------------------------------------------------
+
+-- | How many bytes `s` takes inside a JSON string.
+text-size: Bytes -> I64
+text-size s = size-from s (bytes/len-i64 s) 0 0
+
+#[decreases(n - i)]
+size-from: Bytes -> I64 -> I64 -> I64 -> I64
+size-from s n i total =
+  if i < n then size-from s n (wrapping-add-i64 i 1) (wrapping-add-i64 total (width (byte-at s i))) else total
+
+-- | The bytes one byte of text takes in a JSON string: 1, 2 for a one-letter escape, or 6.
+width: I64 -> I64
+width c = if letter c >= 0 then 2 else if c < 32 then 6 else 1
+
+-- | The letter that escapes the byte `c`, or -1.
+letter: I64 -> I64
+letter c =
+  if c == 34 || c == 92 then c
+    else if c == 8 then 98
+    else if c == 12 then 102
+    else if c == 10 then 110
+    else if c == 13 then 114
+    else if c == 9 then 116
+    else -1
+
+-- | Write `s` at `o` as the inside of a JSON string, spelt as serde_json spells it, and say
+-- where it ends.
+store-text: Bytes -> I64 -> Bytes -> I64
+store-text out o s = store-from out o s (bytes/len-i64 s) 0
+
+#[decreases(n - i)]
+store-from: Bytes -> I64 -> Bytes -> I64 -> I64 -> I64
+store-from out o s n i =
+  if i < n then
+      (let c = byte-at s i in
+       let e = letter c in
+       let _ = (if e >= 0 then
+                    let _ = store-u8 out o 92 in store-u8 out (wrapping-add-i64 o 1) e
+                  else if c < 32 then
+                    let _ = store-u8 out o 92 in
+                    let _ = store-u8 out (wrapping-add-i64 o 1) 117 in
+                    let _ = store-u8 out (wrapping-add-i64 o 2) 48 in
+                    let _ = store-u8 out (wrapping-add-i64 o 3) 48 in
+                    let _ = store-u8 out (wrapping-add-i64 o 4) (hex-of (wrapping-shr-i64 c 4)) in
+                    store-u8 out (wrapping-add-i64 o 5) (hex-of (bit-and-i64 c 15))
+                  else store-u8 out o c) in
+       store-from out (wrapping-add-i64 o (width c)) s n (wrapping-add-i64 i 1))
+    else o
+
+hex-of: I64 -> I64
+hex-of d = if d < 10 then wrapping-add-i64 48 d else wrapping-add-i64 87 d

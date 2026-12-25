@@ -1,0 +1,123 @@
+-- | Reading and writing bytes in bounds. Every load goes through `byte-at` or `byte-in`, which
+-- test the position and answer -1 past the end, so a reader finds the end as it finds any other
+-- byte; every store tests its position too.
+--
+-- Positions are `I64` byte indexes. `load-le64`, `store-u8`, `store-le64`, `copy-bytes` and the
+-- UTF-8 check are cinch-cbor's (cbor/access), copied.
+
+import data/bytes as bytes
+import data/core
+import data/nat as nat
+
+export nat-of, byte-at, byte-in, load-le64, store-u8, store-le64, copy-bytes, copy-of
+export utf8-ok, order-bytes
+
+-- | `x` as a `Nat`; a negative `x` is 0.
+nat-of: I64 -> Nat
+nat-of x = if 0 <= x then nat/from-i64 x else 0
+
+-- | The byte at `i`, or -1 outside `b`.
+#[inline(always)]
+byte-at: Bytes -> I64 -> I64
+byte-at b i = if 0 <= i && i < bytes/len-i64 b then u8-to-i64 (bytes/get-u8-at b i) else -1
+
+-- | The byte at `i`, or -1 at `n` and past it, for text that ends before its buffer does.
+#[inline(always)]
+byte-in: Bytes -> I64 -> I64 -> I64
+byte-in b n i = if i < n then byte-at b i else -1
+
+-- | The 8 bytes at `i`, little-endian, as an `I64` with the same bits (0 outside `b`).
+load-le64: Bytes -> I64 -> I64
+load-le64 b i =
+  let n = bytes/len b in
+  if 0 <= i && 8 <= n then
+      let lim-n = n - 8 in
+      let lim = nat/to-i64 lim-n in
+      if i <= lim then wrapping-u64-to-i64 (bytes/load-le64-at b i) else 0
+    else 0
+
+store-u8: Bytes -> I64 -> I64 -> Unit
+store-u8 b i v = if 0 <= i && i < bytes/len-i64 b then bytes/set-u8-at b i (wrapping-i64-to-u8 v) else ()
+
+store-le64: Bytes -> I64 -> I64 -> Unit
+store-le64 b j v =
+  let n = bytes/len b in
+  if 0 <= j && 8 <= n then
+      let lim-n = n - 8 in
+      let lim = nat/to-i64 lim-n in
+      if j <= lim then bytes/store-le64-at b j (wrapping-i64-to-u64 v) else ()
+    else ()
+
+-- | Copy `n` bytes of `src` from `si` to `dst` at `di`; nothing when either range falls outside
+-- its buffer.
+copy-bytes: Bytes -> I64 -> Bytes -> I64 -> I64 -> Unit
+copy-bytes dst di src si n =
+  if 0 <= di && 0 <= si && 0 <= n then
+      let dn = nat/from-i64 di in
+      let sn = nat/from-i64 si in
+      let nn = nat/from-i64 n in
+      if dn + nn <= bytes/len dst && sn + nn <= bytes/len src then bytes/copy-range dst src dn sn nn else ()
+    else ()
+
+-- | A copy of the bytes from `from` up to `to`; none when that is not a range of `b`.
+copy-of: Bytes -> I64 -> I64 -> Bytes
+copy-of b from to =
+  if 0 <= from && from <= to && to <= bytes/len-i64 b then
+      let size = wrapping-sub-i64 to from in
+      let out = bytes/new (nat-of size) in
+      let _ = copy-bytes out 0 b from size in
+      out
+    else bytes/new 0
+
+-- | Negative, 0 or positive as `a` comes before, equals or comes after `b`, byte by byte, a text
+-- before every longer one it starts.
+order-bytes: Bytes -> Bytes -> I64
+order-bytes a b = order-from a b (bytes/len-i64 a) 0
+
+#[decreases(n - i)]
+order-from: Bytes -> Bytes -> I64 -> I64 -> I64
+order-from a b n i =
+  if i < n then
+      (let x = byte-at a i in
+       let y = byte-at b i in
+       if x == y then order-from a b n (wrapping-add-i64 i 1) else wrapping-sub-i64 x y)
+    else wrapping-sub-i64 n (bytes/len-i64 b)
+
+-- UTF-8 -----------------------------------------------------------------------
+
+-- | Whether the `n` bytes of `b` from `p` are well-formed UTF-8: shortest forms only, no
+-- surrogates, nothing above U+10FFFF (the Unicode standard's table 3-7).
+utf8-ok: Bytes -> I64 -> I64 -> Bool
+utf8-ok b p n = utf8-from b p (wrapping-add-i64 p n) (nat-of (wrapping-add-i64 n 1))
+
+#[decreases(k)]
+utf8-from: Bytes -> I64 -> I64 -> Nat -> Bool
+utf8-from b p end k =
+  if k == 0 then False
+    else if end <= p then True
+    else
+      let x = byte-at b p in
+      if x < 128 then utf8-from b (wrapping-add-i64 p 1) end (k - 1)
+        else
+          let w = utf8-width b p end x in
+          if w == 0 then False else utf8-from b (wrapping-add-i64 p w) end (k - 1)
+
+-- | The length of the multi-byte sequence led by `x` at `p`, or 0 when it is malformed.
+utf8-width: Bytes -> I64 -> I64 -> I64 -> I64
+utf8-width b p end x =
+  let y = byte-at b (wrapping-add-i64 p 1) in
+  let z = byte-at b (wrapping-add-i64 p 2) in
+  let w = byte-at b (wrapping-add-i64 p 3) in
+  let room = wrapping-sub-i64 end p in
+  if 194 <= x && x <= 223 then (if 2 <= room && cont y then 2 else 0)
+    else if x == 224 then (if 3 <= room && 160 <= y && y <= 191 && cont z then 3 else 0)
+    else if 225 <= x && x <= 236 then (if 3 <= room && cont y && cont z then 3 else 0)
+    else if x == 237 then (if 3 <= room && 128 <= y && y <= 159 && cont z then 3 else 0)
+    else if 238 <= x && x <= 239 then (if 3 <= room && cont y && cont z then 3 else 0)
+    else if x == 240 then (if 4 <= room && 144 <= y && y <= 191 && cont z && cont w then 4 else 0)
+    else if 241 <= x && x <= 243 then (if 4 <= room && cont y && cont z && cont w then 4 else 0)
+    else if x == 244 then (if 4 <= room && 128 <= y && y <= 143 && cont z && cont w then 4 else 0)
+    else 0
+
+cont: I64 -> Bool
+cont y = 128 <= y && y <= 191

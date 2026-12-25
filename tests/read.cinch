@@ -1,0 +1,133 @@
+-- | What the reader makes of whole files: the Rust crate's own tests, named as there
+-- (safetensors/src/tensor.rs at upstream.json's commit), and one case for each rule here.
+
+import data/bytes as bytes
+import data/core
+import data/list as list
+import data/string (String)
+import data/string as string
+import safetensors/dtype as dtype
+import safetensors/error (error-code)
+import safetensors/layout (Entry)
+import safetensors/read (File, open)
+import safetensors/scan (copy-bytes, nat-of, store-le64, store-u8)
+import tests/check (Outcome, expect-text, outcome)
+
+export read-tests, shown, file-of
+
+-- | A file of this header and `extra` bytes of data, every one of them `}`.
+file-of: Bytes -> I64 -> Bytes
+file-of head extra =
+  let n = bytes/len-i64 head in
+  let out = bytes/new (nat-of (wrapping-add-i64 (wrapping-add-i64 8 n) extra)) in
+  let _ = store-le64 out 0 n in
+  let _ = copy-bytes out 8 head 0 n in
+  let _ = fill out (wrapping-add-i64 8 n) (bytes/len-i64 out) in
+  out
+
+#[decreases(to - i)]
+fill: Bytes -> I64 -> I64 -> Unit
+fill b i to = if i < to then (let _ = store-u8 b i 125 in fill b (wrapping-add-i64 i 1) to) else ()
+
+#[decreases(k)]
+many: String -> Nat -> String -> String
+many s k acc = if k == 0 then acc else many s (k - 1) (string/concat acc s)
+
+-- | "refused" and its code, or how many notes the file has and each tensor in it.
+shown: Bytes -> String
+shown b = case open b of
+  Err e -> string/concat "refused " (string/from-i64 (error-code e))
+  Ok f -> string/concat-all (Cons "ok " (Cons (string/from-i64 (size f.fnotes 0)) (tensors f.ftensors Nil)))
+
+size: List (String, String) -> I64 -> I64
+size ns k = case ns of
+  Nil -> k
+  Cons _ rest -> size rest (wrapping-add-i64 k 1)
+
+tensors: List Entry -> List String -> List String
+tensors ts acc = case ts of
+  Nil -> list/reverse acc
+  Cons t rest -> tensors rest (Cons (string/concat-all ["; ", t.tname, " ", dtype/name t.tdtype, " [",
+    dims t.tshape "", "] ", string/from-i64 t.tfrom, " ", string/from-i64 t.tto]) acc)
+
+dims: List I64 -> String -> String
+dims ds acc = case ds of
+  Nil -> acc
+  Cons d rest -> dims rest (string/concat-all [acc, if string/byte-length acc == 0 then "" else ",", string/from-i64 d])
+
+checked: List (String, String, I64, String) -> List Outcome -> List Outcome
+checked cs acc = case cs of
+  Nil -> list/reverse acc
+  Cons (what, head, extra, want) rest ->
+    checked rest (Cons (outcome what [expect-text what (shown (file-of (string/to-bytes head) extra)) want]) acc)
+
+read-tests: Unit -> List Outcome
+read-tests _ = list/append (short-files ()) (checked cases Nil)
+
+-- | Files whose length field is the fault: test_header_too_small, test_header_too_large,
+-- test_invalid_header_length and test_invalid_header_non_utf8.
+short-files: Unit -> List Outcome
+short-files _ = [
+  outcome "test_header_too_small" [expect-text "nothing" (shown (bytes/new 0)) "refused 1",
+    expect-text "7 bytes" (shown (bytes/new 7)) "refused 1"],
+  outcome "test_header_too_large" [expect-text "2^56 - 1" (shown (sized 72057594037927935 0)) "refused 2",
+    expect-text "2^63 and over" (shown (sized -1 0)) "refused 2",
+    expect-text "100,000,001" (shown (sized 100000001 0)) "refused 2"],
+  outcome "test_invalid_header_length" [expect-text "60 of 0" (shown (sized 60 0)) "refused 3",
+    expect-text "2 of 1" (shown (sized 2 1)) "refused 3"],
+  outcome "test_invalid_header_non_utf8" [expect-text "0xff" (shown (one 255)) "refused 4"],
+  outcome "no header at all" [expect-text "length 0" (shown (bytes/new 8)) "refused 5"]]
+
+-- | A file that says its header has `n` bytes and has `extra`.
+sized: I64 -> I64 -> Bytes
+sized n extra =
+  let b = bytes/new (nat-of (wrapping-add-i64 8 extra)) in
+  let _ = store-le64 b 0 n in
+  b
+
+one: I64 -> Bytes
+one c =
+  let b = bytes/new 1 in
+  let _ = store-u8 b 0 c in
+  file-of b 0
+
+-- | What is tried, the header, the bytes of data after it, and what is expected.
+cases: List (String, String, I64, String)
+cases = [
+  ("test_whitespace_padded_header", "{}\r \t\n", 0, "ok 0"),
+  ("test_whitespace_leading_padded_header", "\t\n{}\r ", 0, "ok 0"),
+  ("test_zero_sized_tensor", "{\"test\":{\"dtype\":\"I32\",\"shape\":[2,0],\"data_offsets\":[0, 0]}}", 0, "ok 0; test I32 [2,0] 0 0"),
+  ("test_invalid_info", "{\"test\":{\"dtype\":\"I32\",\"shape\":[2,2],\"data_offsets\":[0, 4]}}", 0, "refused 14"),
+  ("test_metadata_incomplete_buffer, data after the tensors", "{\"test\":{\"dtype\":\"I32\",\"shape\":[2,2],\"data_offsets\":[0,16]}}", 50, "refused 16"),
+  ("test_metadata_incomplete_buffer, two bytes missing", "{\"test\":{\"dtype\":\"I32\",\"shape\":[2,2],\"data_offsets\":[0,16]}}", 14, "refused 16"),
+  ("test_validation_overflow, the shape", "{\"test\":{\"dtype\":\"I32\",\"shape\":[2,18446744073709551614],\"data_offsets\":[0,16]}}", 16, "refused 10"),
+  ("test_validation_overflow, times the element", "{\"test\":{\"dtype\":\"I32\",\"shape\":[2,9223372036854775807],\"data_offsets\":[0,16]}}", 16, "refused 12"),
+  ("test_invalid_header_not_json", "{", 0, "refused 5"),
+  ("test_json_attack: tensors over the same bytes", "{\"a\":{\"dtype\":\"F32\",\"shape\":[2,2],\"data_offsets\":[0,16]},\"b\":{\"dtype\":\"F32\",\"shape\":[2,2],\"data_offsets\":[0,16]}}", 16, "refused 15"),
+  ("a product that wraps to 16 bytes in 64 bits", "{\"a\":{\"dtype\":\"U8\",\"shape\":[4294967296,4294967296,16],\"data_offsets\":[0,16]}}", 16, "refused 12"),
+  ("bits that wrap to 16 bytes in 64 bits", "{\"a\":{\"dtype\":\"U8\",\"shape\":[2305843009213693968],\"data_offsets\":[0,16]}}", 16, "refused 12"),
+  ("a hole", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1]},\"b\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[2,3]}}", 3, "refused 15"),
+  ("a hole at the start", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[1,2]}}", 2, "refused 15"),
+  ("offsets backwards", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1]},\"b\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[1,0]}}", 1, "refused 15"),
+  ("one name twice", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1]},\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[1,2]}}", 2, "refused 11"),
+  ("one name twice, once escaped", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1]},\"\\u0061\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[1,2]}}", 2, "refused 11"),
+  ("a dtype twice", "{\"a\":{\"dtype\":\"U8\",\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1]}}", 1, "refused 7"),
+  ("another member", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1],\"x\":1}}", 1, "refused 6"),
+  ("no shape", "{\"a\":{\"dtype\":\"U8\",\"data_offsets\":[0,1]}}", 1, "refused 8"),
+  ("an unknown dtype", "{\"a\":{\"dtype\":\"U9\",\"shape\":[1],\"data_offsets\":[0,1]}}", 1, "refused 9"),
+  ("three offsets", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1,1]}}", 1, "refused 5"),
+  ("a fraction", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1.0],\"data_offsets\":[0,1]}}", 1, "refused 5"),
+  ("a leading zero", "{\"a\":{\"dtype\":\"U8\",\"shape\":[01],\"data_offsets\":[0,1]}}", 1, "refused 5"),
+  ("a negative dimension", "{\"a\":{\"dtype\":\"U8\",\"shape\":[-1],\"data_offsets\":[0,1]}}", 1, "refused 5"),
+  ("a comma before the end", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1]},}", 1, "refused 5"),
+  ("text after the end", "{}x", 0, "refused 5"),
+  ("a header whose end is in the data", "{\"a\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1]}", 125, "refused 5"),
+  ("half a surrogate pair", "{\"\\ud800\":{\"dtype\":\"U8\",\"shape\":[1],\"data_offsets\":[0,1]}}", 1, "refused 5"),
+  ("deep nesting", (string/concat "{\"a\":" (many "[" 3000 "")), 0, "refused 5"),
+  ("members in another order, spaced", " { \"b\" : { \"data_offsets\" : [ 1 , 3 ] , \"shape\" : [ ] , \"dtype\" : \"F16\" } , \"a\" : { \"shape\":[1],\"dtype\":\"U8\",\"data_offsets\":[0,1]} } ", 3, "ok 0; a U8 [1] 0 1; b F16 [] 1 3"),
+  ("four-bit elements", "{\"a\":{\"dtype\":\"F4\",\"shape\":[1,2],\"data_offsets\":[0,1]}}", 1, "ok 0; a F4 [1,2] 0 1"),
+  ("four-bit elements that end inside a byte", "{\"a\":{\"dtype\":\"F4\",\"shape\":[3],\"data_offsets\":[0,2]}}", 2, "refused 13"),
+  ("notes, and names with escapes", "{\"__metadata__\":{\"k\":\"v\\n\",\"\\u00e9\\ud83d\\ude00\":\"\"},\"a\\\"\":{\"dtype\":\"BOOL\",\"shape\":[0],\"data_offsets\":[0,0]}}", 0, "ok 2; a\" BOOL [0] 0 0"),
+  ("notes that are not text", "{\"__metadata__\":{\"k\":1}}", 0, "refused 5"),
+  ("a note twice", "{\"__metadata__\":{\"k\":\"1\",\"k\":\"2\"}}", 0, "refused 11"),
+  ("the notes twice", "{\"__metadata__\":{},\"__metadata__\":{}}", 0, "refused 7")]

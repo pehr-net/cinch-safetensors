@@ -1,0 +1,98 @@
+-- | Reading a safetensors file: what it holds, and where. The data itself is never copied or
+-- looked at. `header-length` and `read` need only the file's first bytes and its length, so a
+-- file mapped into memory, or one read a piece at a time, is described without touching its
+-- tensors; `open` does both over a file held whole.
+--
+-- A `File` that comes back has these properties (README, "What is proved, and what is tested"):
+-- its tensors, in the order of their data, lie end to end from the data's first byte to its last;
+-- each spans the bytes its shape and element type take; and no two have one name.
+--
+-- Alignment: the format promises none. A tensor starts where the ones before it end, and the
+-- data itself starts at any byte, so a caller loads elements at any address or asks `aligned`.
+-- Element types of less than a byte (F4, F6) fill whole bytes over a whole tensor; the format
+-- does not say how they are packed, so this library gives their bytes and no elements.
+
+import data/bytes as bytes
+import data/core
+import data/list as list
+import data/string (String)
+import data/string as string
+import safetensors/dtype as dtype
+import safetensors/error (DuplicateName, Error, HeaderPastEnd, HeaderTooLarge, TooShort)
+import safetensors/header (read-header)
+import safetensors/layout (Entry, in-order, repeated-name, tiles)
+import safetensors/scan (copy-of, load-le64)
+
+export File (..), header-length, read, open, find, aligned, tensor-bytes
+
+-- | What a file holds. `fdata` is where its data starts, counted from the file's first byte.
+data File = { fdata: I64, fnotes: List (String, String), ftensors: List Entry }
+
+-- | The length of the header of a file of `size` bytes, from its first 8. It is at most
+-- 100,000,000 and inside the file, so a caller may take memory for it.
+header-length: Bytes -> I64 -> Result Error I64
+header-length first size =
+  if bytes/len-i64 first < 8 || size < 8 then Err TooShort
+    else
+      let n = load-le64 first 0 in
+      if n < 0 || 100000000 < n then Err HeaderTooLarge
+        else if wrapping-sub-i64 size 8 < n then Err HeaderPastEnd
+        else Ok n
+
+-- | The file of `size` bytes whose header, the length field not included, is the whole of `b`.
+read: Bytes -> I64 -> Result Error File
+read b size =
+  let start = wrapping-add-i64 8 (bytes/len-i64 b) in
+  case read-header b of
+    Err e -> Err e
+    Ok h ->
+      let notes = (case h.hnotes of
+        None -> Nil
+        Some ns -> ns) in
+      case repeated-name (note-names notes Nil) of
+        Some s -> Err (DuplicateName s)
+        None -> case repeated-name (names h.htensors Nil) of
+          Some s -> Err (DuplicateName s)
+          None ->
+            let ts = in-order h.htensors in
+            case tiles ts 0 (wrapping-sub-i64 size start) of
+              Err e -> Err e
+              Ok _ -> Ok (File { fdata = start, fnotes = list/reverse notes, ftensors = ts })
+
+names: List Entry -> List String -> List String
+names ts acc = case ts of
+  Nil -> acc
+  Cons t rest -> names rest (Cons t.tname acc)
+
+note-names: List (String, String) -> List String -> List String
+note-names ns acc = case ns of
+  Nil -> acc
+  Cons (k, _) rest -> note-names rest (Cons k acc)
+
+-- | The file `b` holds whole.
+open: Bytes -> Result Error File
+open b = case header-length b (bytes/len-i64 b) of
+  Err e -> Err e
+  Ok n -> read (copy-of b 8 (wrapping-add-i64 8 n)) (bytes/len-i64 b)
+
+-- | The tensor of this name, looked for from the first.
+find: File -> String -> Option Entry
+find f s = find-in f.ftensors s
+
+find-in: List Entry -> String -> Option Entry
+find-in ts s = case ts of
+  Nil -> None
+  Cons t rest -> if t.tname == s then Some t else find-in rest s
+
+-- | Whether the tensor's elements start at a multiple of their own size in the file, so also in
+-- memory when the file is mapped, or held from an address that is a multiple of 8. False for
+-- elements of less than a byte.
+aligned: File -> Entry -> Bool
+aligned f t =
+  let at = wrapping-add-i64 f.fdata t.tfrom in
+  let w = dtype/bits t.tdtype in
+  if w < 8 then False else bit-and-i64 at (wrapping-sub-i64 (wrapping-shr-i64 w 3) 1) == 0
+
+-- | A copy of the tensor's bytes, from the file `b` holds whole.
+tensor-bytes: Bytes -> File -> Entry -> Bytes
+tensor-bytes b f t = copy-of b (wrapping-add-i64 f.fdata t.tfrom) (wrapping-add-i64 f.fdata t.tto)

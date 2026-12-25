@@ -1,0 +1,88 @@
+-- | Why a file is refused, or why tensors cannot be written. A position is a byte index into the
+-- header's JSON, the header's length field not counted.
+
+import data/core
+import data/string (String)
+import data/string as string
+
+export Error (..), error-code, error-text
+
+data Error
+  -- | Fewer than the 8 bytes that hold the header's length.
+  | TooShort
+  -- | A header of more than 100,000,000 bytes, the format's own limit.
+  | HeaderTooLarge
+  -- | The header ends after the file does.
+  | HeaderPastEnd
+  | NotUtf8
+  -- | Not JSON, or JSON of another shape than the format's, seen at this position.
+  | BadHeader I64
+  -- | A member of a tensor's description that the format does not define.
+  | UnknownField I64
+  -- | `dtype`, `shape` or `data_offsets` given twice for one tensor, or a second `__metadata__`.
+  | RepeatedField I64
+  -- | A tensor's description, ending here, without one of its three members.
+  | MissingField I64
+  | UnknownDtype I64
+  -- | A number past 2^63 - 1.
+  | NumberTooLarge I64
+  | DuplicateName String
+  -- | A shape whose dimensions, or their bits, multiply past 2^63 - 1.
+  | SizeOverflow String
+  -- | Elements of less than a byte that do not fill whole bytes.
+  | PartByte String
+  -- | Offsets that do not span the bytes the shape and element type need.
+  | SizeMismatch String
+  -- | Offsets that leave a hole, overlap another tensor or run backwards.
+  | BadOffsets String
+  -- | The tensors end before or after the data does.
+  | DataNotCovered
+  -- | Writing: a tensor named `__metadata__`, which a header keeps for its own notes.
+  | ReservedName
+
+-- | The number each refusal has where only a number can be given: 1 to 17, in the order above.
+error-code: Error -> I64
+error-code e = case e of
+  TooShort -> 1
+  HeaderTooLarge -> 2
+  HeaderPastEnd -> 3
+  NotUtf8 -> 4
+  BadHeader _ -> 5
+  UnknownField _ -> 6
+  RepeatedField _ -> 7
+  MissingField _ -> 8
+  UnknownDtype _ -> 9
+  NumberTooLarge _ -> 10
+  DuplicateName _ -> 11
+  SizeOverflow _ -> 12
+  PartByte _ -> 13
+  SizeMismatch _ -> 14
+  BadOffsets _ -> 15
+  DataNotCovered -> 16
+  ReservedName -> 17
+
+error-text: Error -> String
+error-text e = case e of
+  TooShort -> "shorter than the 8 bytes of a header's length"
+  HeaderTooLarge -> "header longer than 100,000,000 bytes"
+  HeaderPastEnd -> "header longer than the file"
+  NotUtf8 -> "header is not UTF-8"
+  BadHeader p -> at "header is not the JSON the format describes" p
+  UnknownField p -> at "a member the format does not define" p
+  RepeatedField p -> at "a member given twice" p
+  MissingField p -> at "a tensor without its dtype, shape or data_offsets" p
+  UnknownDtype p -> at "an unknown dtype" p
+  NumberTooLarge p -> at "a number past 2^63 - 1" p
+  DuplicateName s -> of-tensor "two tensors named" s
+  SizeOverflow s -> of-tensor "a shape too large to count, for tensor" s
+  PartByte s -> of-tensor "elements that do not fill whole bytes, for tensor" s
+  SizeMismatch s -> of-tensor "offsets that do not fit the shape and dtype, for tensor" s
+  BadOffsets s -> of-tensor "offsets that leave a hole or overlap, for tensor" s
+  DataNotCovered -> "the tensors do not cover the data exactly"
+  ReservedName -> "a tensor cannot be named __metadata__"
+
+at: String -> I64 -> String
+at what p = string/concat-all [what, ", at byte ", string/from-i64 p]
+
+of-tensor: String -> String -> String
+of-tensor what s = string/concat-all [what, " \"", s, "\""]
