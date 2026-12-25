@@ -21,6 +21,7 @@ verdict is printed, and its counts are written to RESULT (conformance/result.jso
 import collections
 import datetime
 import json
+import os
 import random
 import re
 import sys
@@ -357,6 +358,7 @@ def result(total, count, lenient, kinds, wrong):
         'suite': f'{total} generated files: read and written again, judged by the format\'s own rules, '
                  'by the Rust crate it follows and by safetensors-cpp',
         'passed': total - wrong, 'total': total, 'date': datetime.date.today().isoformat(),
+        **({'port_commit': os.environ['PORT_COMMIT']} if os.environ.get('PORT_COMMIT') else {}),
         'sections': {k: {'cases': n, 'failed': f} for k, (n, f) in held.items()},
     }
 
