@@ -1,6 +1,6 @@
 {
- "date": "2026-12-25T10:57:55-0600",
- "port_commit": "7c5690e30-dirty",
+ "date": "2026-12-25T16:44:49-0600",
+ "port_commit": "6898b3ee8",
  "machine": "cincha",
  "opt": 2,
  "compiler": {
@@ -10,8 +10,8 @@
   "patches": [],
   "tree_diff_sha256": null,
   "stage3_sha256": "f8eb992e6eb09eedbdcd7b552e421fa644b514d3fac741a731e42035c51b7a5d",
-  "driver_sha256": "2be93aa7868957d6b370bb8e2f9311badc6670afb3dcee47d9deba0e6349cd19",
-  "driver_key": "decb48720986a595",
+  "driver_sha256": "1ee1f49487eed94b0168287e172b7b511bf5a2e105eb48e1ab4d1dd5c3416e39",
+  "driver_key": "d748a6337252f24b",
   "target": "x86_64-pc-linux-gnu",
   "llvm": "Ubuntu clang version 21.1.8 (6ubuntu1)",
   "os": "Ubuntu 26.04.1 LTS"
