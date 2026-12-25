@@ -7,7 +7,7 @@ affiliated with or endorsed by the safetensors project or the Cinch project.
 ## Status
 
 As of 2026-12-25 the library compiles with the pinned Stage 3 and its 56 tests pass. It is called from Rust
-and Python; nothing is published.
+and Python; no package is published.
 
 ## From Rust and Python
 
