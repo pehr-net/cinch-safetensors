@@ -1,0 +1,9 @@
+72075 files, made from seed 20261225: 49559 refused, 22516 accepted, 18038 written again and compared with the crate, byte for byte, 1570 accepted by safetensors-cpp alone, 4 safetensors-cpp died, 5234 read by safetensors-cpp too
+refused by the format and by this library, accepted by the crate:
+    2907 given twice: README: "Duplicate keys are disallowed"; the crate keeps the last of two
+      48 a tensor not an object: the schema; serde also reads a tensor's members from an array, in order
+      44 another member: the schema allows a tensor three members; the crate passes over others
+      32 past 2^63 - 1: ours: positions are signed 64-bit; the crate counts to 2^64 - 1
+       4 too large to count: ours, the same limit
+       3 notes not an object: the schema; the crate reads null as no notes
+disagreements: none

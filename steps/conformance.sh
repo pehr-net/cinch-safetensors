@@ -17,4 +17,4 @@ time "$at/other" "$at/questions" > "$at/other.txt" 2> "$at/other.err"
 "$ours" write "$at/questions" > "$at/ours.files"
 "$crate" write "$at/questions" > "$at/crate.files"
 python3 conformance/judge.py judge "$at/questions" "$at/ours.txt" "$at/crate.txt" "$at/other.txt" \
-  "$at/ours.files" "$at/crate.files" | tee "$PORT_OUT/verdict.txt"
+  "$at/ours.files" "$at/crate.files" "$PORT_OUT/result.json" | tee "$PORT_OUT/verdict.txt"

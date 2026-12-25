@@ -1,0 +1,16 @@
+cinch-safetensors
+Copyright 2026 Pehr Anderson
+
+Licensed under the Apache License, Version 2.0; see LICENSE.
+
+Derived from the Rust crate safetensors 0.8.0 (safetensors/safetensors v0.8.0,
+commit a406ca3e7, safetensors/src/tensor.rs, Apache-2.0). Its LICENSE and that file name no
+copyright holder; the crate remains its authors'. The element types, the order tensors are
+written in, the rules a file is refused by and the tests carried over follow it, and all of
+it is changed in translation to Cinch. The format itself is described in that repository's
+README.md and docs/safetensors.schema.json.
+
+Fetched for the conformance step and never copied here: the crate, and safetensors-cpp
+(syoyo/safetensors-cpp at af90b6c30, MIT, Copyright (c) 2023 Syoyo Fujita).
+
+Not affiliated with or endorsed by the safetensors project or the Cinch project.

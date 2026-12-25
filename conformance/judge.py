@@ -1,7 +1,7 @@
 """Judges this library's reading and writing of safetensors files.
 
     judge.py questions FILE                       writes the questions
-    judge.py judge FILE OURS CRATE OTHER OURS2 CRATE2
+    judge.py judge FILE OURS CRATE OTHER OURS2 CRATE2 RESULT
                                                   holds the answers against each other and the rules
 
 Three judges:
@@ -14,10 +14,12 @@ Three judges:
 - safetensors-cpp, written apart from both. It enforces less and knows fewer element types, so it is
   held only to what it reads: where it and this library both accept a file, they find the same.
 
-OURS2 and CRATE2 are the accepted files written again, by this library and by the crate.
+OURS2 and CRATE2 are the accepted files written again, by this library and by the crate. The
+verdict is printed, and its counts are written to RESULT (conformance/result.json).
 """
 
 import collections
+import datetime
 import json
 import random
 import re
@@ -327,6 +329,9 @@ def main():
     for why, k in lenient.most_common():
         print(f'  {k:6} {why}: {LENIENT[why]}')
     kinds = collections.Counter(f[1] for f in faults)
+    with open(sys.argv[8], 'w') as out:
+        json.dump(result(len(asked), count, lenient, kinds, len({f[0] for f in faults})), out, indent=1)
+        out.write('\n')
     print('disagreements: ' + (', '.join(f'{v} with {k}' for k, v in kinds.items()) or 'none'))
     seen = collections.Counter()
     for i, who, why, b in faults:
@@ -334,6 +339,26 @@ def main():
         if seen[who] <= 4:
             print(f'  {i} {who}: spec {why or "accepts"}; ours {ours[i][:80]}; crate {crate[i][:80]}; other {other[i][:60]}; {b[8:200]!r}')
     return 1 if faults else 0
+
+
+def result(total, count, lenient, kinds, wrong):
+    """The tally's record. `passed` counts the files on which no judge found a fault. Every file is
+    judged by the format's rules; the crate judges those whose fault, if any, it looks for."""
+    accepted = count['accepted']
+    held = {
+        "read: the format's own rules": (total, kinds['the format']),
+        'read: the crate, the files it passes over aside': (total - sum(lenient.values()), kinds['the crate']),
+        'read: safetensors-cpp, where it accepts too': (count['read by safetensors-cpp too'], kinds['safetensors-cpp']),
+        "written again: the format's own rules": (accepted, kinds['written again']),
+        "written again: the crate's bytes, with one note or none":
+            (count['written again and compared with the crate, byte for byte'], kinds["the crate's bytes"]),
+    }
+    return {
+        'suite': f'{total} generated files: read and written again, judged by the format\'s own rules, '
+                 'by the Rust crate it follows and by safetensors-cpp',
+        'passed': total - wrong, 'total': total, 'date': datetime.date.today().isoformat(),
+        'sections': {k: {'cases': n, 'failed': f} for k, (n, f) in held.items()},
+    }
 
 
 def spec_or_none(b):

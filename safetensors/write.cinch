@@ -3,6 +3,9 @@
 -- tokens; and spaces after it up to a multiple of 8, so the data starts at one. Notes are written
 -- in the order given; the crate keeps them in a hash map, whose order changes from run to run.
 -- `None` writes no `__metadata__`, and `Some Nil` an empty one.
+--
+-- Source: safetensors/safetensors v0.8.0 at a406ca3e7, safetensors/src/tensor.rs, Apache-2.0
+-- (upstream.json); changed in translation.
 
 import data/bytes as bytes
 import data/core

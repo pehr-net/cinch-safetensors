@@ -1,0 +1,28 @@
+{
+ "suite": "72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp",
+ "passed": 72075,
+ "total": 72075,
+ "date": "2026-12-25",
+ "sections": {
+  "read: the format's own rules": {
+   "cases": 72075,
+   "failed": 0
+  },
+  "read: the crate, the files it passes over aside": {
+   "cases": 69037,
+   "failed": 0
+  },
+  "read: safetensors-cpp, where it accepts too": {
+   "cases": 5234,
+   "failed": 0
+  },
+  "written again: the format's own rules": {
+   "cases": 22516,
+   "failed": 0
+  },
+  "written again: the crate's bytes, with one note or none": {
+   "cases": 18038,
+   "failed": 0
+  }
+ }
+}

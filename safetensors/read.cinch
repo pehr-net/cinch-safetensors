@@ -11,6 +11,9 @@
 -- data itself starts at any byte, so a caller loads elements at any address or asks `aligned`.
 -- Element types of less than a byte (F4, F6) fill whole bytes over a whole tensor; the format
 -- does not say how they are packed, so this library gives their bytes and no elements.
+--
+-- Source: safetensors/safetensors v0.8.0 at a406ca3e7, safetensors/src/tensor.rs, Apache-2.0
+-- (upstream.json); changed in translation.
 
 import data/bytes as bytes
 import data/core

@@ -5,6 +5,9 @@
 -- dimension, so a product never wraps round to a small number. The Rust crate counts dimension by
 -- dimension too, up to 2^64 - 1. So [2^40, 2^40, 0] is refused though its size is 0: the strides
 -- a reader works out from it would overflow.
+--
+-- Source: safetensors/safetensors v0.8.0 at a406ca3e7, safetensors/src/tensor.rs, Apache-2.0
+-- (upstream.json); changed in translation.
 
 import data/core
 import data/nat as nat

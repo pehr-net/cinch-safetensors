@@ -13,7 +13,8 @@
   "conformance/reference/Cargo.toml",
   "conformance/reference/Cargo.lock",
   "conformance/reference/src",
-  "LICENSE"
+  "LICENSE",
+  "NOTICE"
  ],
  "sources": {
   "cinch-ports": {

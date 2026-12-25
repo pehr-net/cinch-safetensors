@@ -1,0 +1,16 @@
+{
+ "upstreams": {
+  "safetensors": {
+   "since": "a406ca3e7a90598be0cd05a50069cb9bf5ef6ba6",
+   "pin_checked": "a406ca3e7a90598be0cd05a50069cb9bf5ef6ba6",
+   "commits": [],
+   "at_pin": []
+  },
+  "safetensors-cpp": {
+   "since": "af90b6c3006cdcecf8b7d7254f5f32d301728acc",
+   "pin_checked": "af90b6c3006cdcecf8b7d7254f5f32d301728acc",
+   "commits": [],
+   "at_pin": []
+  }
+ }
+}

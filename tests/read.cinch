@@ -1,5 +1,8 @@
 -- | What the reader makes of whole files: the Rust crate's own tests, named as there
 -- (safetensors/src/tensor.rs at upstream.json's commit), and one case for each rule here.
+--
+-- Source: safetensors/safetensors v0.8.0 at a406ca3e7, safetensors/src/tensor.rs, Apache-2.0
+-- (upstream.json); changed in translation.
 
 import data/bytes as bytes
 import data/core

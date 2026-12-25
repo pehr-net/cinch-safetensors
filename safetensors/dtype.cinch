@@ -1,6 +1,9 @@
 -- | The element types a header may name, how many bits an element of each takes, and the order
 -- the writer lays tensors out in. The names and the order are the Rust crate's (`enum Dtype` in
 -- safetensors/src/tensor.rs), smallest alignment first.
+--
+-- Source: safetensors/safetensors v0.8.0 at a406ca3e7, safetensors/src/tensor.rs, Apache-2.0
+-- (upstream.json); changed in translation.
 
 import data/core (Cons, List, Nil, None, Option, Some)
 import data/string (String)
