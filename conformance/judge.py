@@ -343,12 +343,14 @@ def main():
 
 
 def result(total, count, lenient, kinds, wrong):
-    """The tally's record. `passed` counts the files on which no judge found a fault. Every file is
-    judged by the format's rules; the crate judges those whose fault, if any, it looks for."""
+    """The tally's record. `passed` counts the files on which no judge found a fault, of those the
+    crate judges too. The files it accepts and the format or this library refuses are `skipped`: only
+    the format's rules judge them. `total` and `skipped` together are the whole set."""
     accepted = count['accepted']
+    aside = sum(lenient.values())
     held = {
         "read: the format's own rules": (total, kinds['the format']),
-        'read: the crate, the files it passes over aside': (total - sum(lenient.values()), kinds['the crate']),
+        'read: the crate, the files it passes over aside': (total - aside, kinds['the crate']),
         'read: safetensors-cpp, where it accepts too': (count['read by safetensors-cpp too'], kinds['safetensors-cpp']),
         "written again: the format's own rules": (accepted, kinds['written again']),
         "written again: the crate's bytes, with one note or none":
@@ -357,9 +359,13 @@ def result(total, count, lenient, kinds, wrong):
     return {
         'suite': f'{total} generated files: read and written again, judged by the format\'s own rules, '
                  'by the Rust crate it follows and by safetensors-cpp',
-        'passed': total - wrong, 'total': total, 'date': datetime.date.today().isoformat(),
+        'passed': total - aside - wrong, 'total': total - aside, 'date': datetime.date.today().isoformat(),
         **({'port_commit': os.environ['PORT_COMMIT']} if os.environ.get('PORT_COMMIT') else {}),
-        'sections': {k: {'passed': n - f, 'total': n} for k, (n, f) in held.items()},
+        'sections': {
+            **{k: {'passed': n - f, 'total': n} for k, (n, f) in held.items()},
+            'read: accepted by the crate and refused here, since they break the format\'s text or schema '
+            'or pass this library\'s limit of 2^63 - 1': {'skipped': aside},
+        },
     }
 
 

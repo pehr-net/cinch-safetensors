@@ -68,7 +68,7 @@ Three judges, of which only the second shares anything with what this library fo
   this library's. **Only the crate judges how a file is laid out:** the order of the tensors, the
   spaces after the header and the spelling of the JSON. The bytes are the same on the 18,038 accepted
   files with one note or none; the crate writes more notes in no fixed order, so those are not
-  compared.
+  compared. The recorded result counts the 3,038 as skipped, and passes only among the other 69,037.
 - **safetensors-cpp**, written apart from both, enforces less and knows fewer element types, so it
   is held only to the 5,234 files that both read: it finds the same in each.
 
