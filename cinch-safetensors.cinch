@@ -1,0 +1,81 @@
+-- | cinch-safetensors called from Rust and Python (cinch-ports' docs/callable.md), through
+-- cinch-bindings' rust and python routes: thin wrappers over safetensors/read and
+-- safetensors/describe.
+--
+-- `start` is the file's first bytes, or all of it, and `size` the length of the whole file. Only
+-- the header is copied or looked at, so a mapped file of any size costs its header and no more.
+--
+-- - `header_length` gives how many bytes the header takes after the file's first 8, from those 8.
+--   It gives 0, which no header has, when the file cannot be one; `check` then says why.
+-- - `check` accepts a file whose header is right for its size: every tensor inside the file, end
+--   to end, none over another, each of the length its shape and element type take.
+-- - `describe` gives what the file holds and where, as JSON (safetensors/describe).
+-- - `serialize` makes a file from a header in the format's own JSON and the data its
+--   `data_offsets` count in.
+--
+-- A refusal's code: 1 shorter than 8 bytes, 2 a header longer than 100,000,000 bytes, 3 a header
+-- longer than the file, 4 not UTF-8, 5 not the JSON the format describes, 6 a member the format
+-- does not define, 7 a member given twice, 8 a tensor without its dtype, shape or data_offsets,
+-- 9 an unknown dtype, 10 a number past 2^63 - 1, 11 two tensors or two notes of one name, 12 a
+-- shape too large to count, 13 elements that do not fill whole bytes, 14 offsets that do not fit
+-- the shape and dtype, 15 offsets that leave a hole or overlap, 16 tensors that do not cover the
+-- data, 17 a tensor named `__metadata__`, 18 `start` ends before the header does.
+--
+-- Rust and Python see the bytes, the number, or Ok(()) and None; a refusal is Err, or raised, with
+-- its code.
+
+import data/bytes as bytes
+import data/core
+import safetensors/describe as describing
+import safetensors/error (Error, error-code)
+import safetensors/read (File)
+import safetensors/read as reading
+import safetensors/scan (copy-of)
+import route/lent (lent-at, lent-bytes, lent-out, refused)
+
+data Seen
+  | Refused I64
+  | Seen File
+
+least: I64 -> I64 -> I64
+least a b = if a < b then a else b
+
+length-of: RawPtr U8 -> I64 -> I64 -> Result Error I64
+length-of start len size = reading/header-length (lent-bytes start (least len 8)) size
+
+-- | The file whose first `len` bytes are lent at `start`; no byte past its header is copied.
+seen: RawPtr U8 -> I64 -> I64 -> Seen
+seen start len size = case length-of start len size of
+  Err e -> Refused (error-code e)
+  Ok n ->
+    let end = wrapping-add-i64 8 n in
+    if len < end then Refused 18
+      else case reading/read (copy-of (lent-bytes start end) 8 end) size of
+        Err e -> Refused (error-code e)
+        Ok f -> Seen f
+
+header-length: RawPtr U8 -> I64 -> I64 -> I64
+header-length start len size = case length-of start len size of
+  Err _ -> 0
+  Ok n -> n
+
+check: RawPtr U8 -> I64 -> I64 -> { status: I64 | status <= 0 }
+check start len size = case seen start len size of
+  Refused c -> refused c
+  Seen _ -> 0
+
+describe: RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+describe start len size out cap = case seen start len size of
+  Refused c -> wrapping-sub-i64 0 c
+  Seen f -> lent-out (describing/describe f) (lent-at out) cap
+
+serialize: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+serialize header-text header-text-len tensor-data tensor-data-len out cap =
+  case describing/serialize (lent-bytes header-text header-text-len) (lent-bytes tensor-data tensor-data-len) of
+    Err e -> wrapping-sub-i64 0 (error-code e)
+    Ok b -> lent-out b (lent-at out) cap
+
+foreign export ccall "cst_header_length" header-length: RawPtr U8 -> I64 -> I64 -> I64
+foreign export ccall "cst_check" check: RawPtr U8 -> I64 -> I64 -> { status: I64 | status <= 0 }
+foreign export ccall "cst_describe" describe: RawPtr U8 -> I64 -> I64 -> RawPtr U8 -> I64 -> [IO] I64
+foreign export ccall "cst_serialize" serialize: RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> RawPtr U8 -> I64 -> [IO] I64

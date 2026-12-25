@@ -3,6 +3,10 @@
  "ship": [
   "port.json",
   "upstream.json",
+  "conformance/routes",
+  "docs",
+  "package.toml",
+  "cinch-safetensors.cinch",
   "main.cinch",
   "testee.cinch",
   "steps",
@@ -29,6 +33,10 @@
    ]
   }
  },
+ "exports": {
+  "module": "cinch-safetensors.cinch",
+  "cases": "conformance/routes"
+ },
  "proofs": {
   "effects/pure-core": {
    "claim": "no export of safetensors/ has an effect in its type, and the source of every module they reach, the standard library apart, holds no foreign import, no prim and no axiom",
@@ -42,7 +50,8 @@
     "safetensors/sort.cinch",
     "safetensors/header.cinch",
     "safetensors/read.cinch",
-    "safetensors/write.cinch"
+    "safetensors/write.cinch",
+    "safetensors/describe.cinch"
    ],
    "false": "proofs/false/effects-ambient"
   },
@@ -58,7 +67,8 @@
     "safetensors/sort.cinch",
     "safetensors/header.cinch",
     "safetensors/read.cinch",
-    "safetensors/write.cinch"
+    "safetensors/write.cinch",
+    "safetensors/describe.cinch"
    ],
    "false": "proofs/false/effects-ambient"
   },
@@ -74,7 +84,8 @@
     "safetensors/sort.cinch",
     "safetensors/header.cinch",
     "safetensors/read.cinch",
-    "safetensors/write.cinch"
+    "safetensors/write.cinch",
+    "safetensors/describe.cinch"
    ],
    "foreign": [],
    "false": "proofs/false/effects-foreign"
@@ -97,7 +108,8 @@
     "safetensors/sort.cinch",
     "safetensors/header.cinch",
     "safetensors/read.cinch",
-    "safetensors/write.cinch"
+    "safetensors/write.cinch",
+    "safetensors/describe.cinch"
    ],
    "false": "proofs/false/parser-bounds"
   },
@@ -113,7 +125,8 @@
     "safetensors/sort.cinch",
     "safetensors/header.cinch",
     "safetensors/read.cinch",
-    "safetensors/write.cinch"
+    "safetensors/write.cinch",
+    "safetensors/describe.cinch"
    ],
    "false": "proofs/false/parser-no-fault"
   },
@@ -129,7 +142,8 @@
     "safetensors/sort.cinch",
     "safetensors/header.cinch",
     "safetensors/read.cinch",
-    "safetensors/write.cinch"
+    "safetensors/write.cinch",
+    "safetensors/describe.cinch"
    ],
    "false": "proofs/false/parser-terminates"
   },

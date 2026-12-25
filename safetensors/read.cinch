@@ -4,8 +4,9 @@
 -- tensors; `open` does both over a file held whole.
 --
 -- A `File` that comes back has these properties (README, "What is proved, and what is tested"):
--- its tensors, in the order of their data, lie end to end from the data's first byte to its last;
--- each spans the bytes its shape and element type take; and no two have one name.
+-- its tensors, in the order of their data and then of the header, lie end to end from the data's
+-- first byte to its last; each spans the bytes its shape and element type take; and no two have
+-- one name.
 --
 -- Alignment: the format promises none. A tensor starts where the ones before it end, and the
 -- data itself starts at any byte, so a caller loads elements at any address or asks `aligned`.
@@ -59,7 +60,7 @@ read b size =
         None -> case repeated-name (names h.htensors Nil) of
           Some s -> Err (DuplicateName s)
           None ->
-            let ts = in-order h.htensors in
+            let ts = in-order (list/reverse h.htensors) in
             case tiles ts 0 (wrapping-sub-i64 size start) of
               Err e -> Err e
               Ok _ -> Ok (File { fdata = start, fnotes = kept h.hnotes, ftensors = ts })

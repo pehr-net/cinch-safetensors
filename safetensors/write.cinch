@@ -20,7 +20,7 @@ import safetensors/layout (Overflows, Partial, Takes, repeated-name, size-of)
 import safetensors/scan (copy-bytes, nat-of, store-le64, store-u8)
 import safetensors/sort (sort)
 
-export Given (..), write
+export Given (..), write, joined, numerals, note-entries, quoted
 
 -- | A tensor to write: its bytes are its elements in row-major order, little-endian.
 data Given = { gname: String, gdtype: Dtype, gshape: List I64, gdata: Bytes }

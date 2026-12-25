@@ -5,6 +5,7 @@
 
 import data/bytes as bytes
 import data/core
+import safetensors/describe
 import safetensors/dtype (F32-T, U8-T)
 import safetensors/error
 import safetensors/header

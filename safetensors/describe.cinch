@@ -1,0 +1,56 @@
+-- | A file's header as a caller in another language takes it: read from the file's first bytes,
+-- written as JSON with each tensor's place in the file; and a file made from a header and its data.
+--
+-- Written for the exports module; the reading and writing are safetensors/read's and
+-- safetensors/write's.
+
+import data/bytes as bytes
+import data/core
+import data/list as list
+import data/string (String)
+import data/string as string
+import safetensors/dtype as dtype
+import safetensors/error (Error)
+import safetensors/layout (Entry)
+import safetensors/read (File)
+import safetensors/read as reading
+import safetensors/scan (copy-of)
+import safetensors/write (Given, joined, note-entries, numerals, quoted, write)
+
+export describe, serialize
+
+-- | `{"metadata":{...},"tensors":[{"name":...,"dtype":...,"shape":[...],"start":...,"end":...}]}`
+-- in UTF-8, the tensors in the order of their data. `start` and `end` count from the file's first
+-- byte. `metadata` is null for a file without `__metadata__`.
+describe: File -> Bytes
+describe f =
+  let notes = (case f.fnotes of
+    None -> "null"
+    Some ns -> string/concat-all ["{", joined (note-entries ns Nil), "}"]) in
+  string/to-bytes (string/concat-all ["{\"metadata\":", notes, ",\"tensors\":[", joined (rows f.fdata f.ftensors Nil), "]}"])
+
+rows: I64 -> List Entry -> List String -> List String
+rows base ts acc = case ts of
+  Nil -> list/reverse acc
+  Cons t rest -> rows base rest (Cons (row base t) acc)
+
+row: I64 -> Entry -> String
+row base t = string/concat-all ["{\"name\":", quoted t.tname, ",\"dtype\":\"", dtype/name t.tdtype, "\",\"shape\":[",
+  joined (numerals t.tshape Nil), "],\"start\":", string/from-i64 (wrapping-add-i64 base t.tfrom),
+  ",\"end\":", string/from-i64 (wrapping-add-i64 base t.tto), "}"]
+
+-- | The file that holds the tensors `header` describes, a header as the format writes it, whose
+-- `data_offsets` count in `held`: laid out anew, in the writer's order.
+serialize: Bytes -> Bytes -> Result Error Bytes
+serialize header held =
+  let size = wrapping-add-i64 8 (wrapping-add-i64 (bytes/len-i64 header) (bytes/len-i64 held)) in
+  case reading/read header size of
+    Err e -> Err e
+    Ok f -> write (givens held f.ftensors Nil) f.fnotes
+
+givens: Bytes -> List Entry -> List Given -> List Given
+givens held ts acc = case ts of
+  Nil -> acc
+  Cons t rest ->
+    let g = Given { gname = t.tname, gdtype = t.tdtype, gshape = t.tshape, gdata = copy-of held t.tfrom t.tto } in
+    givens held rest (Cons g acc)

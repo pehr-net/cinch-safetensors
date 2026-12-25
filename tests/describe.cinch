@@ -1,0 +1,43 @@
+-- | What a caller in another language is given: a header described, and a file made from one.
+
+import data/bytes as bytes
+import data/core
+import data/string (String)
+import data/string as string
+import safetensors/describe (describe, serialize)
+import safetensors/error (error-code)
+import safetensors/read (open, read)
+import safetensors/scan (load-le64)
+import tests/check (Outcome, expect-text, outcome)
+
+export describe-tests
+
+made: String -> Bytes -> String
+made header held = case serialize (string/to-bytes header) held of
+  Err e -> string/concat "refused " (string/from-i64 (error-code e))
+  Ok b -> case open b of
+    Err _ -> "not read"
+    Ok f -> case string/from-bytes (describe f) of
+      None -> "not text"
+      Some s -> string/concat-all [string/from-i64 (load-le64 b 0), " ", s]
+
+-- | The file whose header is this and which has no data.
+seen: String -> String
+seen header =
+  let b = string/to-bytes header in
+  case read b (wrapping-add-i64 8 (bytes/len-i64 b)) of
+    Err e -> string/concat "refused " (string/from-i64 (error-code e))
+    Ok f -> case string/from-bytes (describe f) of
+      None -> "not text"
+      Some s -> s
+
+describe-tests: Unit -> List Outcome
+describe-tests u = [
+  outcome "describe" [expect-text "nothing" (made "{}" (bytes/new 0)) "8 {\"metadata\":null,\"tensors\":[]}",
+    expect-text "one tensor after one note"
+      (made "{\"a\":{\"dtype\":\"U8\",\"shape\":[2,1],\"data_offsets\":[0,2]},\"__metadata__\":{\"k\":\"\\n\"}}" (bytes/new 2))
+      "88 {\"metadata\":{\"k\":\"\\n\"},\"tensors\":[{\"name\":\"a\",\"dtype\":\"U8\",\"shape\":[2,1],\"start\":96,\"end\":98}]}"],
+  outcome "tensors at one place keep the header's order" [expect-text "b then a, both empty"
+    (seen "{\"b\":{\"dtype\":\"U8\",\"shape\":[0],\"data_offsets\":[0,0]},\"a\":{\"dtype\":\"U8\",\"shape\":[0],\"data_offsets\":[0,0]}}")
+    "{\"metadata\":null,\"tensors\":[{\"name\":\"b\",\"dtype\":\"U8\",\"shape\":[0],\"start\":113,\"end\":113},{\"name\":\"a\",\"dtype\":\"U8\",\"shape\":[0],\"start\":113,\"end\":113}]}"],
+  outcome "serialize refuses" [expect-text "data the header does not cover" (made "{}" (bytes/new 1)) "refused 16"]]

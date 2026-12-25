@@ -6,6 +6,7 @@ import data/list as list
 import data/string (String)
 import data/string as string
 import tests/check (Outcome)
+import tests/describe (describe-tests)
 import tests/read (read-tests)
 import tests/write (write-tests)
 
@@ -24,4 +25,4 @@ report os passed failed = case os of
       report rest passed (wrapping-add-i64 failed 1)
 
 main: [IO] Int
-main = report (list/append (read-tests ()) (write-tests ())) 0 0
+main = report (list/append (read-tests ()) (list/append (write-tests ()) (describe-tests ()))) 0 0

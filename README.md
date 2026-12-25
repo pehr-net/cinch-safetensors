@@ -6,8 +6,25 @@ affiliated with or endorsed by the safetensors project or the Cinch project.
 
 ## Status
 
-As of 2026-12-25 the library compiles with the pinned Stage 3 and its 53 tests pass. Not started:
-reading a mapped file, exports for Rust and Python, package.toml.
+As of 2026-12-25 the library compiles with the pinned Stage 3 and its 56 tests pass. It is called from Rust
+and Python; nothing is published.
+
+## From Rust and Python
+
+`exports` builds a wheel and a crate and runs 41 cases from both languages, with the same right answers and
+nothing leaked (conformance/routes/result.json). The answers are worked out in conformance/make_routes.py from
+the format's description. docs/package-readme.md is the page a user reads, with an example.
+
+| Function | Gives |
+| --- | --- |
+| `check(start, size)` | nothing when the file is sound; an error with a code when it is not |
+| `describe(start, size)` | the metadata, and each tensor's name, type, shape and place in the file, as JSON |
+| `header_length(start, size)` | how many bytes to read after the first 8; 0 when there can be no header |
+| `serialize(header_text, tensor_data)` | a file made from a header in the format's own JSON and its data |
+
+The first three take the file's first bytes, or all of it, and copy only the header, so a mapped file of any
+size costs its header. Left out, though the `safetensors` package has them: arrays for torch, NumPy and JAX,
+`safe_open` and slices. A caller cuts the mapped file at `start` and `end`.
 
 ## What is proved, and what is tested
 
