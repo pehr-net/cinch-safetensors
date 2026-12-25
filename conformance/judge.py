@@ -359,7 +359,7 @@ def result(total, count, lenient, kinds, wrong):
                  'by the Rust crate it follows and by safetensors-cpp',
         'passed': total - wrong, 'total': total, 'date': datetime.date.today().isoformat(),
         **({'port_commit': os.environ['PORT_COMMIT']} if os.environ.get('PORT_COMMIT') else {}),
-        'sections': {k: {'cases': n, 'failed': f} for k, (n, f) in held.items()},
+        'sections': {k: {'passed': n - f, 'total': n} for k, (n, f) in held.items()},
     }
 
 
