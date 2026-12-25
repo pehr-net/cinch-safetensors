@@ -1,0 +1,20 @@
+-- | False safe read: safetensors/layout's `times` in 64-bit arithmetic. The shape
+-- [2^32, 2^32, 16] then takes 0 bytes, and a tensor of 2^68 elements is accepted over no data.
+
+import data/core
+import data/nat as nat
+
+nat-of: I64 -> Nat
+nat-of x = if 0 <= x then nat/from-i64 x else 0
+
+times: (a: Nat) -> (d: Nat) -> Option { p: Nat | p == nat/mul a d && p <= 9223372036854775807 }
+times a d =
+  if a <= 9223372036854775807 && d <= 9223372036854775807 then
+      (let p = nat-of (wrapping-mul-i64 (nat/to-i64 a) (nat/to-i64 d)) in
+       if p <= 9223372036854775807 then Some p else None)
+    else None
+
+main: [IO] Int
+main = case times 6 7 of
+  None -> 1
+  Some p -> if p == 42 then 0 else 1

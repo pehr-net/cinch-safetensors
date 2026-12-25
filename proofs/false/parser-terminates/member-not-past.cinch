@@ -1,0 +1,19 @@
+-- | False terminates: safetensors/header's `member` going on from wherever the value ended, its test
+-- that the position moved forward left out.
+
+import data/bytes as bytes
+import data/core
+
+after-value: Bytes -> I64 -> I64
+after-value b i = if i < bytes/len-i64 b then wrapping-add-i64 i 2 else i
+
+#[decreases(n - i)]
+member: Bytes -> I64 -> I64 -> I64
+member b n i =
+  if i < n then
+      (let p = after-value b i in
+       if p <= n then member b n p else p)
+    else i
+
+main: [IO] Int
+main = if eq-i64 (member (bytes/new 4) 4 0) 4 then 0 else 1

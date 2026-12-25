@@ -1,0 +1,17 @@
+-- | safetensors/layout's size-of, reading the clock. No type shows it: the `uses` entry names no
+-- effect, and Cinch asks for none.
+import data/core
+import safetensors/dtype (Dtype)
+import safetensors/layout (Overflows, Size)
+import safetensors/layout as real
+
+export size-of
+
+prim wall: I64 -> I64
+  unsafe llvm {
+    %r = call i64 @time(i64 %0)
+    ret i64 %r
+  } uses (time: I64 -> I64)
+
+size-of: Dtype -> List I64 -> Size
+size-of t shape = if wall 0 == 0 then Overflows else real/size-of t shape

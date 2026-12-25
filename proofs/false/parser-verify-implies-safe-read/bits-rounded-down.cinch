@@ -1,0 +1,15 @@
+-- | False safe read: safetensors/layout's `whole-bytes` rounding down, so three elements of 4 bits
+-- take 1 byte and the last lies outside it.
+
+import data/core
+import data/nat as nat
+
+whole-bytes: (n: Nat) -> Option { w: Nat | 8 * w == n }
+whole-bytes n =
+  let w = nat/div n 8 in
+  if 8 * w <= n then Some w else None
+
+main: [IO] Int
+main = case whole-bytes 24 of
+  None -> 1
+  Some w -> if w == 3 then 0 else 1

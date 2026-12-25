@@ -1,0 +1,14 @@
+-- | False terminates: safetensors/json's `skip-space` reading the same byte again.
+
+import data/bytes as bytes
+import data/core
+
+byte-at: Bytes -> I64 -> I64
+byte-at b i = if 0 <= i && i < bytes/len-i64 b then u8-to-i64 (bytes/get-u8-at b i) else -1
+
+#[decreases(n - i)]
+skip-space: Bytes -> I64 -> I64 -> I64
+skip-space b n i = if i < n then (if byte-at b i == 32 then skip-space b n i else i) else i
+
+main: [IO] Int
+main = if eq-i64 (skip-space (bytes/new 4) 4 0) 0 then 0 else 1

@@ -1,0 +1,8 @@
+-- | A false foreign list: a rank that calls the C library from a prim.
+-- The effects keys are read from libc-uses/dtype.cinch.
+import data/core
+import proofs/false/effects-foreign/libc-uses/dtype as changed
+import safetensors/dtype (U8-T)
+
+main: [IO] Int
+main = if changed/rank U8-T == 4 then 0 else 1

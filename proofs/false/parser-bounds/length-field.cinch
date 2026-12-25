@@ -1,0 +1,11 @@
+-- | False bounds: safetensors/scan's `load-le64` in a file of under 8 bytes, its test that the
+-- file has 8 left out.
+
+import data/bytes as bytes
+import data/core
+
+load-le64: Bytes -> I64 -> I64
+load-le64 b i = if 0 <= i && i < bytes/len-i64 b then wrapping-u64-to-i64 (bytes/load-le64-at b i) else 0
+
+main: [IO] Int
+main = if eq-i64 (load-le64 (bytes/new 8) 0) 0 then 0 else 1

@@ -8,6 +8,7 @@
   "steps",
   "safetensors",
   "tests",
+  "proofs",
   "conformance/judge.py",
   "conformance/other.cc",
   "conformance/reference/Cargo.toml",
@@ -26,6 +27,136 @@
    "ship": [
     "project"
    ]
+  }
+ },
+ "proofs": {
+  "effects/pure-core": {
+   "claim": "no export of safetensors/ has an effect in its type, and the source of every module they reach, the standard library apart, holds no foreign import, no prim and no axiom",
+   "entry": "main.cinch",
+   "surface": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "false": "proofs/false/effects-ambient"
+  },
+  "effects/capability-only": {
+   "claim": "no export of safetensors/ does input or output, so none reaches a network, file, clock, environment or random source: the source of every module they reach, the standard library apart, holds no foreign import, no prim and no axiom",
+   "entry": "main.cinch",
+   "surface": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "false": "proofs/false/effects-ambient"
+  },
+  "effects/foreign-listed": {
+   "claim": "safetensors/ reaches no C symbol, by a foreign import or from a prim; what the standard library calls is the compiler's",
+   "entry": "main.cinch",
+   "surface": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "foreign": [],
+   "false": "proofs/false/effects-foreign"
+  },
+  "effects/bounded-writes": {
+   "excluded": "not stated: read from the source, every write goes into a buffer the library has just made, but an interface does not say which Bytes a function writes into"
+  },
+  "effects/stable-input": {
+   "excluded": "not stated: a caller must leave the header unchanged during a call. A File keeps copies of its names, notes and shapes, and no part of the tensor data"
+  },
+  "parser/bounds": {
+   "claim": "every byte loaded, stored and copied in safetensors/ is in bounds, on any bytes whatever: each access goes through safetensors/scan, whose tests discharge the data/bytes preconditions",
+   "check": "proofs/check/library.cinch",
+   "proved": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "false": "proofs/false/parser-bounds"
+  },
+  "parser/no-fault": {
+   "claim": "no trap is reachable from any input in safetensors/: every nat/from-i64 carries its 0 <= x evidence, every nat/to-i64 its limit, every division is by 8, and every other machine operation is a total wrapping form; running out of memory or stack is outside the claim",
+   "check": "proofs/check/library.cinch",
+   "proved": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "false": "proofs/false/parser-no-fault"
+  },
+  "parser/terminates": {
+   "claim": "every loop and recursion in safetensors/ ends on every input, by a measure the checker proves: bytes left in the header, a count, or the rest of a list; what the standard library's own functions do is outside the claim",
+   "check": "proofs/check/library.cinch",
+   "proved": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "false": "proofs/false/parser-terminates"
+  },
+  "parser/verify-implies-safe-read": {
+   "claim": "in a file that is accepted, each multiplication of a tensor's shape and element size is exact and at most 2^63 - 1, never wrapped; the bytes it takes hold its bits exactly; and it starts at no negative position",
+   "status": "partial",
+   "tested": "that these steps over a whole list of tensors put each one inside the data, end to end with no two overlapping: conformance holds every accepted file against the format's rules, and tests/read.cinch has a case for each fault. tensor-bytes tests its range again before it copies",
+   "check": "proofs/check/library.cinch",
+   "proved": [
+    "safetensors/layout.cinch"
+   ],
+   "false": "proofs/false/parser-verify-implies-safe-read"
+  },
+  "parser/validator-matches-spec": {
+   "excluded": "tested, not proved: conformance holds every answer against the format's rules, written separately in conformance/judge.py"
+  },
+  "parser/round-trip": {
+   "excluded": "tested, not proved: conformance writes every accepted file again and finds the same tensors and notes. A law over lists of any length cannot be proved on this Stage 3"
+  },
+  "parser/non-malleable": {
+   "excluded": "it does not hold: members come in any order, with white space and escapes of many spellings"
+  },
+  "parser/single-fetch": {
+   "excluded": "not so: a header's bytes are read to find a string's end and again to copy it, and Cinch's types do not stop another holder of the buffer changing it between"
+  },
+  "parser/bounded-resources": {
+   "excluded": "not proved: read from the source, header-length refuses a length past 100,000,000 or past the file before anything is taken, and each name, note and dimension kept has its own bytes in the header, but no check states it"
   }
  },
  "steps": {

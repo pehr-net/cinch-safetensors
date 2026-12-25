@@ -39,21 +39,35 @@ elements shape acc = case shape of
   Cons d rest ->
     if d < 0 then None
       else
-        let p = nat/mul acc (nat-of d) in
-        if p <= 9223372036854775807 then elements rest p else None
+        let e = nat-of d in
+        case times acc e of
+          None -> None
+          Some p -> elements rest p
+
+-- | `a` times `d`: exactly that, or None once it passes 2^63 - 1. A caller names its arguments
+-- with `let` first: Stage 3 refuses a call inside the `case` whose argument is itself a call.
+times: (a: Nat) -> (d: Nat) -> Option { p: Nat | p == nat/mul a d && p <= 9223372036854775807 }
+times a d =
+  let p = nat/mul a d in
+  if p <= 9223372036854775807 then Some p else None
+
+-- | The bytes that `n` bits fill, or None when they end inside one.
+whole-bytes: (n: Nat) -> Option { w: Nat | 8 * w == n }
+whole-bytes n =
+  let w = nat/div n 8 in
+  if 8 * w == n then Some w else None
 
 -- | The bytes a tensor of this type and shape takes.
 size-of: Dtype -> List I64 -> Size
 size-of t shape = case elements shape 1 of
   None -> Overflows
   Some n ->
-    let all = nat/mul n (nat-of (dtype/bits t)) in
-    if all <= 9223372036854775807 then
-        (if nat/rem all 8 == 0 then
-             (let whole = nat/div all 8 in
-              if whole <= 9223372036854775807 then Takes (nat/to-i64 whole) else Overflows)
-           else Partial)
-      else Overflows
+    let each = nat-of (dtype/bits t) in
+    case times n each of
+      None -> Overflows
+      Some all -> case whole-bytes all of
+        None -> Partial
+        Some w -> if w <= 9223372036854775807 then Takes (nat/to-i64 w) else Overflows
 
 -- | The tensors by where their data starts, then ends.
 in-order: List Entry -> List Entry
@@ -63,16 +77,18 @@ earlier: Entry -> Entry -> Bool
 earlier a b = a.tfrom < b.tfrom || (a.tfrom == b.tfrom && a.tto < b.tto)
 
 -- | Whether the tensors, in order, cover `at` up to `end` with no hole and no overlap, each
--- spanning just the bytes it takes.
-tiles: List Entry -> I64 -> I64 -> Result Error Unit
+-- spanning just the bytes it takes. `at` is never negative, so with `at <= to` the length
+-- `to - at` does not wrap.
+tiles: List Entry -> { at: I64 | 0 <= at } -> I64 -> Result Error Unit
 tiles ts at end = case ts of
   Nil -> if at == end then Ok () else Err DataNotCovered
   Cons t rest ->
-    if not (t.tfrom == at) || t.tto < at then Err (BadOffsets t.tname)
+    let to = t.tto in
+    if not (t.tfrom == at && at <= to) then Err (BadOffsets t.tname)
       else case size-of t.tdtype t.tshape of
         Overflows -> Err (SizeOverflow t.tname)
         Partial -> Err (PartByte t.tname)
-        Takes n -> if n == wrapping-sub-i64 t.tto at then tiles rest t.tto end else Err (SizeMismatch t.tname)
+        Takes n -> if n == wrapping-sub-i64 to at then tiles rest to end else Err (SizeMismatch t.tname)
 
 -- | A name that occurs twice, if there is one.
 repeated-name: List String -> Option String

@@ -1,0 +1,14 @@
+-- | safetensors/dtype's rank through the C library's labs, named only in a `uses` clause.
+import safetensors/dtype (Dtype)
+import safetensors/dtype as real
+
+export rank
+
+prim c-labs: I64 -> I64
+  unsafe llvm {
+    %r = call i64 @labs(i64 %0)
+    ret i64 %r
+  } uses (labs: I64 -> I64)
+
+rank: Dtype -> I64
+rank t = c-labs (real/rank t)

@@ -1,0 +1,27 @@
+-- | The check of cinch-safetensors' claims (port.json "proofs"). Building it with Stage 3 checks
+-- every module of safetensors/ whole: each byte access's bound, each partial operation's evidence,
+-- each loop's measure and each refined result. Run, it exits 0 when a file written is read back
+-- and a shape whose product passes 2^64 is refused.
+
+import data/bytes as bytes
+import data/core
+import safetensors/dtype (F32-T, U8-T)
+import safetensors/error
+import safetensors/header
+import safetensors/json
+import safetensors/layout (Overflows, size-of)
+import safetensors/read (find, open)
+import safetensors/scan
+import safetensors/sort
+import safetensors/write (Given, write)
+
+main: [IO] Int
+main = case write [Given { gname = "a", gdtype = F32-T, gshape = [2], gdata = bytes/new 8 }] None of
+  Err _ -> 1
+  Ok b -> case open b of
+    Err _ -> 1
+    Ok f -> case find f "a" of
+      None -> 1
+      Some _ -> case size-of U8-T [4294967296, 4294967296, 16] of
+        Overflows -> 0
+        _ -> 1

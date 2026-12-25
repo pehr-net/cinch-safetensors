@@ -1,0 +1,14 @@
+-- | False safe read: safetensors/layout's `times` with its limit one too high.
+
+import data/core
+import data/nat as nat
+
+times: (a: Nat) -> (d: Nat) -> Option { p: Nat | p == nat/mul a d && p <= 9223372036854775807 }
+times a d =
+  let p = nat/mul a d in
+  if p <= 9223372036854775808 then Some p else None
+
+main: [IO] Int
+main = case times 6 7 of
+  None -> 1
+  Some p -> if p == 42 then 0 else 1

@@ -1,0 +1,12 @@
+-- | False safe read: safetensors/layout's `tiles` without its test that a tensor ends at or after
+-- its start, so the next one may start before the data.
+
+import data/core
+
+tiles: List I64 -> { at: I64 | 0 <= at } -> I64 -> Bool
+tiles ends at end = case ends of
+  Nil -> at == end
+  Cons to rest -> tiles rest to end
+
+main: [IO] Int
+main = if tiles [4, 8] 0 8 then 0 else 1

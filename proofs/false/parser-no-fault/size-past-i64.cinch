@@ -1,0 +1,11 @@
+-- | False no-fault: safetensors/layout's `size-of` handing over a size without testing that an I64
+-- holds it.
+
+import data/core
+import data/nat as nat
+
+taken: Nat -> I64
+taken w = nat/to-i64 w
+
+main: [IO] Int
+main = if eq-i64 (taken 4) 4 then 0 else 1

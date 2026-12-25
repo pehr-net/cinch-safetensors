@@ -1,0 +1,11 @@
+-- | False purity: a size-of that reads the clock, its type unchanged.
+-- The effects keys are read from clock-read/layout.cinch.
+import data/core
+import proofs/false/effects-ambient/clock-read/layout as changed
+import safetensors/dtype (U8-T)
+import safetensors/layout (Takes)
+
+main: [IO] Int
+main = case changed/size-of U8-T [4] of
+  Takes n -> if n == 4 then 0 else 1
+  _ -> 1
