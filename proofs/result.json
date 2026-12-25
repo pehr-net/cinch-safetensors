@@ -1,0 +1,238 @@
+{
+ "date": "2026-12-25T07:34:14-0600",
+ "port_commit": "4a84e3360",
+ "machine": "cincha",
+ "opt": 2,
+ "compiler": {
+  "name": "Cinch Stage 3",
+  "upstream_rev": "dd48b48474aad47897522d8d913bd199ddaefb62",
+  "upstream_date": "2026-12-24",
+  "patches": [],
+  "tree_diff_sha256": null,
+  "stage3_sha256": "f8eb992e6eb09eedbdcd7b552e421fa644b514d3fac741a731e42035c51b7a5d",
+  "driver_sha256": "dab820ae9922a55e4379c0da7065dc1acdbc0624f1ecfbd74b5f62556c5c4d03",
+  "driver_key": "209eba4a4ccb12fb",
+  "target": "x86_64-pc-linux-gnu",
+  "llvm": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "os": "Ubuntu 26.04.1 LTS"
+ },
+ "claims": {
+  "effects/pure-core": {
+   "claim": "no export of safetensors/ has an effect in its type, and the source of every module they reach, the standard library apart, holds no foreign import, no prim and no axiom",
+   "entry": "main.cinch",
+   "surface": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "foreign": null,
+   "trusts": null,
+   "outcome": "proved",
+   "reasons": [],
+   "files": {
+    "main.cinch": "fcff8420025d6a111b333c0f04d9788b7db24662",
+    "proofs/false/effects-ambient/clock-read.cinch": "a69d75651f3aef48ffacda9031df1f4199785dd1",
+    "proofs/false/effects-ambient/clock-read/layout.cinch": "7ef7592cd22e5f0a6eff0cae54743764b4e5ac29",
+    "safetensors/dtype.cinch": "85ae7f94ebc97974fcffbd1d8289dd87e0f20945",
+    "safetensors/error.cinch": "ec5c604c5c708c6fc4d06cef1fa8f5a9bc116b5a",
+    "safetensors/header.cinch": "8f27bc1fea8fbbdf98c5ced2df70f16b94cd120d",
+    "safetensors/json.cinch": "6322113c5d521395d5bf6ba9230ffd3e8a2d0c1f",
+    "safetensors/layout.cinch": "2f021541a9f4304b8bd6bd7d30a15626bf590571",
+    "safetensors/read.cinch": "06cef7d434d9c4a9b0bcc683dbf8c6e8cde3ec37",
+    "safetensors/scan.cinch": "d9db76792f5bd093901babc99b45723c708068d7",
+    "safetensors/sort.cinch": "64f9fc01791dd5fc6cdcc47768bf91b63004f67d",
+    "safetensors/write.cinch": "92043e2e5b757a4a7c7323d99e353e79fec69829",
+    "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
+    "tests/read.cinch": "2df36f7b049b7bd296f0c6717d7cc7e2dcf987d3",
+    "tests/write.cinch": "1e21163524166318800b97bc50ca01f135a0cd15"
+   },
+   "false": {
+    "proofs/false/effects-ambient/clock-read.cinch": "refused"
+   }
+  },
+  "effects/capability-only": {
+   "claim": "no export of safetensors/ does input or output, so none reaches a network, file, clock, environment or random source: the source of every module they reach, the standard library apart, holds no foreign import, no prim and no axiom",
+   "entry": "main.cinch",
+   "surface": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "foreign": null,
+   "trusts": null,
+   "outcome": "proved",
+   "reasons": [],
+   "files": {
+    "main.cinch": "fcff8420025d6a111b333c0f04d9788b7db24662",
+    "proofs/false/effects-ambient/clock-read.cinch": "a69d75651f3aef48ffacda9031df1f4199785dd1",
+    "proofs/false/effects-ambient/clock-read/layout.cinch": "7ef7592cd22e5f0a6eff0cae54743764b4e5ac29",
+    "safetensors/dtype.cinch": "85ae7f94ebc97974fcffbd1d8289dd87e0f20945",
+    "safetensors/error.cinch": "ec5c604c5c708c6fc4d06cef1fa8f5a9bc116b5a",
+    "safetensors/header.cinch": "8f27bc1fea8fbbdf98c5ced2df70f16b94cd120d",
+    "safetensors/json.cinch": "6322113c5d521395d5bf6ba9230ffd3e8a2d0c1f",
+    "safetensors/layout.cinch": "2f021541a9f4304b8bd6bd7d30a15626bf590571",
+    "safetensors/read.cinch": "06cef7d434d9c4a9b0bcc683dbf8c6e8cde3ec37",
+    "safetensors/scan.cinch": "d9db76792f5bd093901babc99b45723c708068d7",
+    "safetensors/sort.cinch": "64f9fc01791dd5fc6cdcc47768bf91b63004f67d",
+    "safetensors/write.cinch": "92043e2e5b757a4a7c7323d99e353e79fec69829",
+    "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
+    "tests/read.cinch": "2df36f7b049b7bd296f0c6717d7cc7e2dcf987d3",
+    "tests/write.cinch": "1e21163524166318800b97bc50ca01f135a0cd15"
+   },
+   "false": {
+    "proofs/false/effects-ambient/clock-read.cinch": "refused"
+   }
+  },
+  "effects/foreign-listed": {
+   "claim": "safetensors/ reaches no C symbol, by a foreign import or from a prim; what the standard library calls is the compiler's",
+   "entry": "main.cinch",
+   "surface": [
+    "safetensors/scan.cinch",
+    "safetensors/error.cinch",
+    "safetensors/dtype.cinch",
+    "safetensors/json.cinch",
+    "safetensors/layout.cinch",
+    "safetensors/sort.cinch",
+    "safetensors/header.cinch",
+    "safetensors/read.cinch",
+    "safetensors/write.cinch"
+   ],
+   "foreign": [],
+   "trusts": null,
+   "outcome": "proved",
+   "reasons": [],
+   "files": {
+    "main.cinch": "fcff8420025d6a111b333c0f04d9788b7db24662",
+    "proofs/false/effects-foreign/libc-uses.cinch": "d57e861e5fe7024a53343c8e1a121382dce0548a",
+    "proofs/false/effects-foreign/libc-uses/dtype.cinch": "a9daf14c38fa6711a694740f18a9620bfef3e54a",
+    "safetensors/dtype.cinch": "85ae7f94ebc97974fcffbd1d8289dd87e0f20945",
+    "safetensors/error.cinch": "ec5c604c5c708c6fc4d06cef1fa8f5a9bc116b5a",
+    "safetensors/header.cinch": "8f27bc1fea8fbbdf98c5ced2df70f16b94cd120d",
+    "safetensors/json.cinch": "6322113c5d521395d5bf6ba9230ffd3e8a2d0c1f",
+    "safetensors/layout.cinch": "2f021541a9f4304b8bd6bd7d30a15626bf590571",
+    "safetensors/read.cinch": "06cef7d434d9c4a9b0bcc683dbf8c6e8cde3ec37",
+    "safetensors/scan.cinch": "d9db76792f5bd093901babc99b45723c708068d7",
+    "safetensors/sort.cinch": "64f9fc01791dd5fc6cdcc47768bf91b63004f67d",
+    "safetensors/write.cinch": "92043e2e5b757a4a7c7323d99e353e79fec69829",
+    "tests/check.cinch": "d5d3da5ad0f4d14563d4856545e1a2a4a6e8e405",
+    "tests/read.cinch": "2df36f7b049b7bd296f0c6717d7cc7e2dcf987d3",
+    "tests/write.cinch": "1e21163524166318800b97bc50ca01f135a0cd15"
+   },
+   "false": {
+    "proofs/false/effects-foreign/libc-uses.cinch": "refused"
+   }
+  },
+  "parser/bounds": {
+   "claim": "every byte loaded, stored and copied in safetensors/ is in bounds, on any bytes whatever: each access goes through safetensors/scan, whose tests discharge the data/bytes preconditions",
+   "check": "proofs/check/library.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "proofs/check/library.cinch": "bec55dd8208ffb4f93e3f0a634794d62e78ead7f",
+    "proofs/false/parser-bounds/byte-read.cinch": "01a1a72338cf9272eef2f88839143ece1e12550a",
+    "proofs/false/parser-bounds/length-field.cinch": "a6baefaaee9ed276fb9a3b16d1335033052e24b7",
+    "proofs/false/parser-bounds/one-past.cinch": "381f5334a0784d40b0377ca744147f5c139bacd5",
+    "proofs/false/parser-bounds/tensor-past-end.cinch": "da0b2930ee9d14267b5534170066f5f24332ade7",
+    "safetensors/dtype.cinch": "85ae7f94ebc97974fcffbd1d8289dd87e0f20945",
+    "safetensors/error.cinch": "ec5c604c5c708c6fc4d06cef1fa8f5a9bc116b5a",
+    "safetensors/header.cinch": "8f27bc1fea8fbbdf98c5ced2df70f16b94cd120d",
+    "safetensors/json.cinch": "6322113c5d521395d5bf6ba9230ffd3e8a2d0c1f",
+    "safetensors/layout.cinch": "2f021541a9f4304b8bd6bd7d30a15626bf590571",
+    "safetensors/read.cinch": "06cef7d434d9c4a9b0bcc683dbf8c6e8cde3ec37",
+    "safetensors/scan.cinch": "d9db76792f5bd093901babc99b45723c708068d7",
+    "safetensors/sort.cinch": "64f9fc01791dd5fc6cdcc47768bf91b63004f67d",
+    "safetensors/write.cinch": "92043e2e5b757a4a7c7323d99e353e79fec69829"
+   },
+   "false": {
+    "proofs/false/parser-bounds/byte-read.cinch": "refused",
+    "proofs/false/parser-bounds/length-field.cinch": "refused",
+    "proofs/false/parser-bounds/one-past.cinch": "refused",
+    "proofs/false/parser-bounds/tensor-past-end.cinch": "refused"
+   },
+   "assumed": []
+  },
+  "parser/no-fault": {
+   "claim": "no trap is reachable from any input in safetensors/: every nat/from-i64 carries its 0 <= x evidence, every nat/to-i64 its limit, every division is by 8, and every other machine operation is a total wrapping form; running out of memory or stack is outside the claim",
+   "check": "proofs/check/library.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "proofs/check/library.cinch": "bec55dd8208ffb4f93e3f0a634794d62e78ead7f",
+    "proofs/false/parser-no-fault/negative-length.cinch": "15b6939c01be4e39def195fc0f871a77ed943858",
+    "proofs/false/parser-no-fault/size-past-i64.cinch": "5b189c52766edd47498422bb7cc531007f4e94a5",
+    "safetensors/dtype.cinch": "85ae7f94ebc97974fcffbd1d8289dd87e0f20945",
+    "safetensors/error.cinch": "ec5c604c5c708c6fc4d06cef1fa8f5a9bc116b5a",
+    "safetensors/header.cinch": "8f27bc1fea8fbbdf98c5ced2df70f16b94cd120d",
+    "safetensors/json.cinch": "6322113c5d521395d5bf6ba9230ffd3e8a2d0c1f",
+    "safetensors/layout.cinch": "2f021541a9f4304b8bd6bd7d30a15626bf590571",
+    "safetensors/read.cinch": "06cef7d434d9c4a9b0bcc683dbf8c6e8cde3ec37",
+    "safetensors/scan.cinch": "d9db76792f5bd093901babc99b45723c708068d7",
+    "safetensors/sort.cinch": "64f9fc01791dd5fc6cdcc47768bf91b63004f67d",
+    "safetensors/write.cinch": "92043e2e5b757a4a7c7323d99e353e79fec69829"
+   },
+   "false": {
+    "proofs/false/parser-no-fault/negative-length.cinch": "refused",
+    "proofs/false/parser-no-fault/size-past-i64.cinch": "refused"
+   },
+   "assumed": []
+  },
+  "parser/terminates": {
+   "claim": "every loop and recursion in safetensors/ ends on every input, by a measure the checker proves: bytes left in the header, a count, or the rest of a list; what the standard library's own functions do is outside the claim",
+   "check": "proofs/check/library.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "proofs/check/library.cinch": "bec55dd8208ffb4f93e3f0a634794d62e78ead7f",
+    "proofs/false/parser-terminates/member-not-past.cinch": "b16a9450403daac4da97e47e4026a094537a56b3",
+    "proofs/false/parser-terminates/space-in-place.cinch": "359d3861234a1cbb7f0323b2bc95c4f67183cd6f",
+    "safetensors/dtype.cinch": "85ae7f94ebc97974fcffbd1d8289dd87e0f20945",
+    "safetensors/error.cinch": "ec5c604c5c708c6fc4d06cef1fa8f5a9bc116b5a",
+    "safetensors/header.cinch": "8f27bc1fea8fbbdf98c5ced2df70f16b94cd120d",
+    "safetensors/json.cinch": "6322113c5d521395d5bf6ba9230ffd3e8a2d0c1f",
+    "safetensors/layout.cinch": "2f021541a9f4304b8bd6bd7d30a15626bf590571",
+    "safetensors/read.cinch": "06cef7d434d9c4a9b0bcc683dbf8c6e8cde3ec37",
+    "safetensors/scan.cinch": "d9db76792f5bd093901babc99b45723c708068d7",
+    "safetensors/sort.cinch": "64f9fc01791dd5fc6cdcc47768bf91b63004f67d",
+    "safetensors/write.cinch": "92043e2e5b757a4a7c7323d99e353e79fec69829"
+   },
+   "false": {
+    "proofs/false/parser-terminates/member-not-past.cinch": "refused",
+    "proofs/false/parser-terminates/space-in-place.cinch": "refused"
+   },
+   "assumed": []
+  },
+  "parser/verify-implies-safe-read": {
+   "claim": "in a file that is accepted, each multiplication of a tensor's shape and element size is exact and at most 2^63 - 1, never wrapped; the bytes it takes hold its bits exactly; and it starts at no negative position",
+   "check": "proofs/check/library.cinch",
+   "built": true,
+   "obligations": null,
+   "files": {
+    "proofs/check/library.cinch": "bec55dd8208ffb4f93e3f0a634794d62e78ead7f",
+    "proofs/false/parser-verify-implies-safe-read/bits-rounded-down.cinch": "31a24355e8745abbca38c0c9e91d36f98ab45784",
+    "proofs/false/parser-verify-implies-safe-read/limit-one-loose.cinch": "6bccb4c6d1d146d0fecf24be5cd46f758916c629",
+    "proofs/false/parser-verify-implies-safe-read/product-wraps.cinch": "ba50deed3ffedbc82ad64d1858c7d4d37ec4b8ec",
+    "proofs/false/parser-verify-implies-safe-read/start-negative.cinch": "c7163fac859452b79de52e5dae628fbe7a75350e",
+    "safetensors/layout.cinch": "2f021541a9f4304b8bd6bd7d30a15626bf590571"
+   },
+   "false": {
+    "proofs/false/parser-verify-implies-safe-read/bits-rounded-down.cinch": "refused",
+    "proofs/false/parser-verify-implies-safe-read/limit-one-loose.cinch": "refused",
+    "proofs/false/parser-verify-implies-safe-read/product-wraps.cinch": "refused",
+    "proofs/false/parser-verify-implies-safe-read/start-negative.cinch": "refused"
+   },
+   "assumed": []
+  }
+ }
+}
