@@ -72,7 +72,7 @@ or-dash s = if string/byte-length s == 0 then "-" else s
 answer: Bytes -> String
 answer b = case open b of
   Err e -> string/concat-all ["refused ", string/from-i64 (error-code e), "\n"]
-  Ok f -> string/concat-all ["ok ", string/from-i64 f.fdata, " ", or-dash (notes f.fnotes Nil), " ",
+  Ok f -> string/concat-all ["ok ", string/from-i64 f.fdata, " ", or-dash (notes (case f.fnotes of None -> Nil; Some ns -> ns) Nil), " ",
     or-dash (tensors f.ftensors Nil), "\n"]
 
 again: Bytes -> File -> List Entry -> List Given -> List Given

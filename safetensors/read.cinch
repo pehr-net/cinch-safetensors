@@ -26,7 +26,9 @@ import safetensors/scan (copy-of, load-le64)
 export File (..), header-length, read, open, find, aligned, tensor-bytes
 
 -- | What a file holds. `fdata` is where its data starts, counted from the file's first byte.
-data File = { fdata: I64, fnotes: List (String, String), ftensors: List Entry }
+-- `fnotes` is `None` for a header without `__metadata__`, which is not the same file as one
+-- whose `__metadata__` is empty.
+data File = { fdata: I64, fnotes: Option (List (String, String)), ftensors: List Entry }
 
 -- | The length of the header of a file of `size` bytes, from its first 8. It is at most
 -- 100,000,000 and inside the file, so a caller may take memory for it.
@@ -57,7 +59,13 @@ read b size =
             let ts = in-order h.htensors in
             case tiles ts 0 (wrapping-sub-i64 size start) of
               Err e -> Err e
-              Ok _ -> Ok (File { fdata = start, fnotes = list/reverse notes, ftensors = ts })
+              Ok _ -> Ok (File { fdata = start, fnotes = kept h.hnotes, ftensors = ts })
+
+-- | The notes in the order the file has them; the header's reader gives the last first.
+kept: Option (List (String, String)) -> Option (List (String, String))
+kept ns = case ns of
+  None -> None
+  Some l -> Some (list/reverse l)
 
 names: List Entry -> List String -> List String
 names ts acc = case ts of

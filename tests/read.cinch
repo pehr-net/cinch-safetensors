@@ -37,7 +37,7 @@ many s k acc = if k == 0 then acc else many s (k - 1) (string/concat acc s)
 shown: Bytes -> String
 shown b = case open b of
   Err e -> string/concat "refused " (string/from-i64 (error-code e))
-  Ok f -> string/concat-all (Cons "ok " (Cons (string/from-i64 (size f.fnotes 0)) (tensors f.ftensors Nil)))
+  Ok f -> string/concat-all (Cons "ok " (Cons (string/from-i64 (size (case f.fnotes of None -> Nil; Some ns -> ns) 0)) (tensors f.ftensors Nil)))
 
 size: List (String, String) -> I64 -> I64
 size ns k = case ns of

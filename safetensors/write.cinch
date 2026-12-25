@@ -2,6 +2,7 @@
 -- tensors of the widest element types first, then by name; the header without spaces between its
 -- tokens; and spaces after it up to a multiple of 8, so the data starts at one. Notes are written
 -- in the order given; the crate keeps them in a hash map, whose order changes from run to run.
+-- `None` writes no `__metadata__`, and `Some Nil` an empty one.
 
 import data/bytes as bytes
 import data/core
@@ -24,8 +25,11 @@ data Given = { gname: String, gdtype: Dtype, gshape: List I64, gdata: Bytes }
 -- | The file that holds these tensors and notes, or why there is none: a name or a note's key
 -- given twice, a tensor named `__metadata__`, a shape its bytes do not fit, or a header past
 -- 100,000,000 bytes.
-write: List Given -> List (String, String) -> Result Error Bytes
-write given notes =
+write: List Given -> Option (List (String, String)) -> Result Error Bytes
+write given metadata =
+  let notes = (case metadata of
+    None -> Nil
+    Some ns -> ns) in
   let gs = sort first given in
   case repeated-name (given-names gs Nil) of
     Some s -> Err (DuplicateName s)
@@ -34,9 +38,9 @@ write given notes =
       None -> case entries gs 0 Nil of
         Err e -> Err e
         Ok (es, total) ->
-          let all = (case notes of
-            Nil -> es
-            Cons _ _ -> Cons (notes-entry notes) es) in
+          let all = (case metadata of
+            None -> es
+            Some ns -> Cons (notes-entry ns) es) in
           let head = string/to-bytes (string/concat-all ["{", joined all, "}"]) in
           let n = bytes/len-i64 head in
           let padded = bit-and-i64 (wrapping-add-i64 n 7) -8 in

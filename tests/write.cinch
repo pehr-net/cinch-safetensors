@@ -31,7 +31,10 @@ given s t shape held = Given { gname = s, gdtype = t, gshape = shape, gdata = he
 
 -- | The header written, its length before it, or the refusal's code.
 head: List Given -> List (String, String) -> String
-head gs notes = case write gs notes of
+head gs notes = headed gs (case notes of Nil -> None; _ -> Some notes)
+
+headed: List Given -> Option (List (String, String)) -> String
+headed gs notes = case write gs notes of
   Err e -> string/concat "refused " (string/from-i64 (error-code e))
   Ok b ->
     let n = load-le64 b 0 in
@@ -41,12 +44,20 @@ head gs notes = case write gs notes of
 
 -- | What reading back what was written shows.
 back: List Given -> List (String, String) -> String
-back gs notes = case write gs notes of
+back gs notes = case write gs (Some notes) of
   Err e -> string/concat "refused " (string/from-i64 (error-code e))
   Ok b -> shown b
 
+-- | The header of a file without tensors that is written, read and written once more.
+again: Option (List (String, String)) -> String
+again notes = case write Nil notes of
+  Err _ -> "not written"
+  Ok b -> case open b of
+    Err _ -> "not read"
+    Ok f -> headed Nil f.fnotes
+
 same-data: Unit -> Bool
-same-data _ = case write [given "a" U8-T [3] (counting 3 1), given "b" F32-T [2] (counting 8 50)] Nil of
+same-data _ = case write [given "a" U8-T [3] (counting 3 1), given "b" F32-T [2] (counting 8 50)] None of
   Err _ -> False
   Ok b -> case open b of
     Err _ -> False
@@ -69,6 +80,9 @@ write-tests _ = [
     "72 {\"attn0\":{\"dtype\":\"F32\",\"shape\":[1,1,2,3],\"data_offsets\":[0,24]}}       "],
   outcome "test_empty" [expect-text "no tensors" (head Nil Nil) "8 {}      ",
     expect-text "a note" (head Nil [("framework", "pt")]) "40 {\"__metadata__\":{\"framework\":\"pt\"}}     "],
+  outcome "metadata with no notes" [expect-text "written" (headed Nil (Some Nil)) "24 {\"__metadata__\":{}}     ",
+    expect-text "written again" (again (Some Nil)) "24 {\"__metadata__\":{}}     ",
+    expect-text "none, written again" (again None) "8 {}      "],
   outcome "the widest elements first, then by name" [expect-text "b a c"
     (back [given "b" U8-T [1] (counting 1 0), given "a" U8-T [1] (counting 1 0), given "c" F64-T [] (counting 8 0)] Nil)
     "ok 0; c F64 [] 0 8; a U8 [1] 8 9; b U8 [1] 9 10"],
