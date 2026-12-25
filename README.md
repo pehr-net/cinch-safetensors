@@ -72,6 +72,39 @@ Three judges, of which only the second shares anything with what this library fo
 - **safetensors-cpp**, written apart from both, enforces less and knows fewer element types, so it
   is held only to the 5,234 files that both read: it finds the same in each.
 
+## Feature coverage
+
+<!-- coverage:begin -->
+Counted by function, against the Rust crate safetensors 0.8.0, and the Python package of the same release where it has more: 56 public functions, of which 39 are planned here.
+
+| | of all functions | of the planned ones |
+|---|---|---|
+| Code | 35% (20 of 56) | 51% (20 of 39) |
+| Tests | 28% (16 of 56) | 41% (16 of 39) |
+| Proved in bounds | 21% (12 of 56) | 30% (12 of 39) |
+| Proved never to trap | 21% (12 of 56) | 30% (12 of 39) |
+| Proved to end | 21% (12 of 56) | 30% (12 of 39) |
+| Proved right | 0% (0 of 56) | 0% (0 of 39) |
+
+Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. The three proofs of safety are counted apart: in bounds (every read and write by index stays inside its buffer), never to trap (running out of memory or stack is not counted as one), and always to end. All three hold of 21% (12 of 56), which is the one figure the results page gives. Proved right: that it gives the right answer is proved. A proof is of the port's own code: what that calls in the standard library is outside it, unless the claim says otherwise. A function with no read by index, or nothing that can trap, is ticked only where a claim covers it, and a type or a constant has nothing to prove and is not. Computed from the committed list and results, never typed in.
+
+**Not written yet:** `SafeTensors::names`, `SafeTensors::len and is_empty`, `Metadata::new`, `Metadata::offset_keys`, `Metadata::data_len`, `Metadata: Serialize`, `TensorInfo: Serialize and Deserialize`, `TensorView::new`, `TensorView::sliced_data`, `TensorView: equality`, `Dtype: equality`, `slice::TensorIndexer: an index, a range or a list`, `slice::TensorIndexer: Display, and from Rust ranges`, `slice::IndexOp::slice`, `slice::SliceIterator: its pieces in turn`, `slice::SliceIterator::remaining_byte_len`, `slice::SliceIterator::newshape`, `slice::slice_byte_ranges`, `slice::InvalidSlice and its Display`.
+
+**Left out on purpose:**
+
+- `serialize_to_file`: the library does no input or output (port.json, effects/capability-only); a caller writes the bytes `write` gives
+- `Dtype::size`: deprecated in the crate for bitsize, since some elements are smaller than a byte
+- `SafeTensorError: source, and from io and serde_json errors`: links to the errors of Rust's own libraries, which are not used here
+- `Clone and Copy of every type`: the language shares a value instead of copying it, so there is nothing to call
+- `Debug text of every type`: text for Rust's own debugging
+- `Python: TensorSpec`: a tensor by the address of its memory; `write` takes its bytes
+- `Python: safe_open, a file opened by its path, mapped or read in pieces`: the library does no input or output (port.json, effects/capability-only); a caller maps the file
+- `Python: safe_open.get_tensor and get_tensors`, `Python: safetensors.numpy: save, save_file, load and load_file`, `Python: safetensors.torch: save, save_file, load and load_file`, `Python: safetensors.flax: save, save_file, load and load_file`, `Python: safetensors.tensorflow: save, save_file, load and load_file`, `Python: safetensors.paddle: save, save_file, load and load_file`, `Python: safetensors.mlx: save, save_file, load and load_file`: arrays of one framework; the bytes, type and shape it needs are here
+- `Python: safe_open.get_slice, its shape, dtype and indexing`: arrays of one framework; the bytes, type and shape it needs are here; the slicing itself is counted in the crate's rows
+- `Python: safetensors.torch: save_model and load_model`: a PyTorch module's weights, with those it shares found by their memory
+- `Python: safetensors.torch: storage_ptr and storage_size`: the memory behind a PyTorch tensor
+<!-- coverage:end -->
+
 ## Licence
 
 Apache-2.0 (LICENSE). NOTICE says what is derived from the crate and what is only fetched.

@@ -1,29 +1,32 @@
 {
  "suite": "72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp",
- "passed": 72075,
- "total": 72075,
+ "passed": 69037,
+ "total": 69037,
  "date": "2026-12-25",
- "port_commit": "4a84e3360",
+ "port_commit": "c71d501ce",
  "sections": {
   "read: the format's own rules": {
-   "cases": 72075,
-   "failed": 0
+   "passed": 72075,
+   "total": 72075
   },
   "read: the crate, the files it passes over aside": {
-   "cases": 69037,
-   "failed": 0
+   "passed": 69037,
+   "total": 69037
   },
   "read: safetensors-cpp, where it accepts too": {
-   "cases": 5234,
-   "failed": 0
+   "passed": 5234,
+   "total": 5234
   },
   "written again: the format's own rules": {
-   "cases": 22516,
-   "failed": 0
+   "passed": 22516,
+   "total": 22516
   },
   "written again: the crate's bytes, with one note or none": {
-   "cases": 18038,
-   "failed": 0
+   "passed": 18038,
+   "total": 18038
+  },
+  "read: accepted by the crate and refused here, since they break the format's text or schema or pass this library's limit of 2^63 - 1": {
+   "skipped": 3038
   }
  }
 }
